@@ -58,6 +58,11 @@
   --vignette: radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.6) 100%);
   --btn-disabled-opacity: 0.35;
   /* Avatar name tags (people, not agents): others teal, mine gold. */
+  /* The #1 over each arcade cabinet (lan/ArcadeChampions.tsx): gold on dark, both themes. */
+  --champ-bg: #2a1f05;
+  --champ-fg: #ffe27a;
+  --champ-border: #e8b923;
+  --champ-shine: #fff6c8;
   --avatar-tag-bg: rgba(18, 112, 104, 0.92);
   --avatar-tag-fg: #ffffff;
   --avatar-tag-self-border: #f0b429;
@@ -583,6 +588,98 @@
   .fx-puff {
     animation: none;
     display: none;
+  }
+}
+
+/* The #1 over each arcade cabinet: a gold pixel plate, a light sweep across it and
+   four-point sparkles twinkling in turn at its corners. */
+.champ-tag {
+  position: relative;
+  overflow: visible;
+  background: var(--champ-bg);
+  color: var(--champ-fg);
+  border: 2px solid var(--champ-border);
+  box-shadow: var(--shadow-pixel);
+  font: bold 10px/1.5 var(--font-ui);
+  text-shadow: 1px 1px 0 var(--champ-bg);
+}
+.champ-medal {
+  position: relative;
+  z-index: 1;
+  font-size: 14px;
+  line-height: 1;
+  margin-bottom: -5px;
+}
+.champ-tag::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 35%,
+    color-mix(in srgb, var(--champ-shine) 45%, transparent) 50%,
+    transparent 65%
+  );
+  background-size: 300% 100%;
+  animation: champ-sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes champ-sweep {
+  0%,
+  40% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+.champ-spark {
+  position: absolute;
+  color: var(--champ-shine);
+  font-size: 8px;
+  line-height: 1;
+  opacity: 0;
+  animation: champ-twinkle 1.6s steps(4, jump-none) infinite;
+  pointer-events: none;
+}
+.champ-spark:nth-child(1) {
+  left: -6px;
+  top: -6px;
+}
+.champ-spark:nth-child(2) {
+  right: -5px;
+  top: -7px;
+  animation-delay: 0.4s;
+}
+.champ-spark:nth-child(3) {
+  right: -6px;
+  bottom: -5px;
+  animation-delay: 0.8s;
+}
+.champ-spark:nth-child(4) {
+  left: -4px;
+  bottom: -6px;
+  animation-delay: 1.2s;
+}
+@keyframes champ-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .champ-tag::before {
+    animation: none;
+    display: none;
+  }
+  .champ-spark {
+    animation: none;
+    opacity: 1;
   }
 }
 

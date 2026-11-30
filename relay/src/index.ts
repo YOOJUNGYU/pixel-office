@@ -262,7 +262,11 @@ export class Hub extends DurableObject<Env> {
       { id: sub.id, name: sub.name, score: v.score, at: now },
       ARCADE_BOARD_SIZE,
     );
-    if (r.changed) await this.ctx.storage.put(bk, r.board);
+    if (r.changed) {
+      await this.ctx.storage.put(bk, r.board);
+      // Everyone on the relay sees the new board at once (outgoing frames are free).
+      for (const x of this.live()) send(x.ws, { t: 'arcade', game: sub.game, rows: r.board });
+    }
     return json({ score: r.score, best: r.best, rank: r.rank });
   }
 

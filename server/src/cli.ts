@@ -213,13 +213,20 @@ export async function main(boot = true): Promise<void> {
   // Internet public office: none in tests (NO_PEERS) or without a relay URL (status 'off').
   // Its callbacks reach peerNet, created right below and before anything can connect.
   const url = noPeers ? '' : relayUrl(process.env);
+  const arcade = arcadeClient(url);
   const relay = url
     ? new Relay({
         url,
         id: lan.profile.peerId,
         pk: lan.profile.identity.publicKey,
         version: APP_VERSION,
-        onDown: (f) => peerNet.relayDown(f),
+        onDown: (f) => {
+          if (f.t !== 'arcade') return peerNet.relayDown(f);
+          // A new score on the hall of fame: every page's boards (cabinet champions, arcade panel).
+          void arcade?.pushed(f.game, f.rows).then((boards) => {
+            if (boards) server.broadcast({ type: 'arcadeBoard', boards });
+          });
+        },
         onOpen: () => peerNet.relayOpened(),
         onClosed: () => peerNet.relayClosed(),
         onStatus: (s) => server.broadcast(relayStateMessage(s)),
@@ -357,7 +364,7 @@ export async function main(boot = true): Promise<void> {
       autostart: { get: () => getAutostart(), set: (on) => setAutostart(on) },
       transcripts,
       usage,
-      arcade: arcadeClient(url),
+      arcade,
       relay: relay
         ? {
             status: () => relay.status,

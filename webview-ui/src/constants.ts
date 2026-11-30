@@ -978,6 +978,18 @@ export const ARCADE_TICKET_WAIT_MS = 5000;
 /** The arcade's "taken" notice: shown this long, this far above the bottom edge (over the chat bar). */
 export const ARCADE_NOTICE_MS = 3500;
 export const ARCADE_NOTICE_BOTTOM_PX = 64;
+/** The #1 over each cabinet (`lan/ArcadeChampions.tsx`): off the relay (team office, relay down)
+ *  the board is re-asked this often; on it, new scores are pushed. Each ask costs the relay
+ *  REQUEST_WEIGHT budget units. */
+export const ARCADE_CHAMP_REFRESH_MS = 60 * 60_000;
+/** Under the room plates (43). */
+export const ARCADE_CHAMP_Z_INDEX = 42;
+/** Gap between the badge and the cabinet's top edge. */
+export const ARCADE_CHAMP_GAP_PX = 2;
+/** The badge is drawn for a tile of this many screen px and scaled with the map. */
+export const ARCADE_CHAMP_TILE_PX = 32;
+/** The plate's padding, borders and a gap to the next cabinet's: the rest of 2 tiles is the name's. */
+export const ARCADE_CHAMP_PAD_PX = 14;
 
 /** Office blinks (wardrobe looks), per character on its own clock (office/engine/blink.ts). A
  *  gap is BLINK_GAP_MIN_SEC plus a random wait that is usually short and now and then long

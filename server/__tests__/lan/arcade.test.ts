@@ -21,6 +21,27 @@ describe('arcade (this PC ↔ relay)', () => {
     vi.unstubAllGlobals();
   });
 
+  it('pushed: a relay push replaces that game in the cached boards, no fetch; bad ones dropped', async () => {
+    const id = 'a'.repeat(16);
+    let fetches = 0;
+    vi.stubGlobal('fetch', async () => {
+      fetches++;
+      return new Response(
+        JSON.stringify({ boards: { cable: [{ id, name: 'old', score: 1, at: 1 }] } }),
+        { status: 200 },
+      );
+    });
+    const arcade = arcadeClient('wss://r.example.dev/ws')!;
+    // No cache yet: the push fetches the whole board once.
+    expect((await arcade.pushed('cable', []))?.cable[0].name).toBe('old');
+    expect(fetches).toBe(1);
+    const b = await arcade.pushed('bugs', [{ id, name: 'kim (번개)', score: 50, at: 2 }]);
+    expect(b?.bugs[0]).toEqual({ id, name: 'kim (번개)', score: 50, at: 2 });
+    expect(b?.cable[0].name).toBe('old');
+    expect(fetches).toBe(1);
+    expect(await arcade.pushed('tetris', [])).toBeNull();
+  });
+
   it('relayHttpOrigin: wss → https, loopback ws → http, anything else refused', () => {
     expect(relayHttpOrigin('wss://r.example.dev/ws')).toBe('https://r.example.dev');
     expect(relayHttpOrigin('ws://127.0.0.1:8787/ws')).toBe('http://127.0.0.1:8787');

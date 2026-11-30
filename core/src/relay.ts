@@ -49,7 +49,11 @@ export type RelayDown =
   | ({ t: 'join' } & RelayPeer)
   | { t: 'leave'; id: string }
   | { t: 'person'; id: string; p: RelayPerson }
-  | { t: 'w'; w: PubWire[] };
+  | { t: 'w'; w: PubWire[] }
+  /** A game's hall of fame changed (a run was placed): its rows, best first. Pushed to every
+   *  socket; the rows are checked by the receiver (`parseArcadeBoard`: arcade.ts imports this
+   *  file). PCs ≤ 1.0.80 drop the unknown frame. */
+  | { t: 'arcade'; game: string; rows: unknown[] };
 
 type Obj = Record<string, unknown>;
 const obj = (x: unknown): Obj | null =>
@@ -148,6 +152,10 @@ export function parseDown(text: string): RelayDown | null {
       const w = pubWires(o.w);
       return w ? { t: 'w', w } : null;
     }
+    case 'arcade':
+      return typeof o.game === 'string' && Array.isArray(o.rows)
+        ? { t: 'arcade', game: o.game, rows: o.rows }
+        : null;
     default:
       return null;
   }

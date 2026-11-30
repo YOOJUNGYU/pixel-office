@@ -63,3 +63,17 @@ export function rankings(
   }
   return out;
 }
+
+/**
+ * The name over a cabinet for its #1: the nickname when set, else the account. A champion in
+ * the office on screen is named from their live profile; otherwise from the board's name,
+ * which is `peerLabel` = `account (nickname)` (or the account alone).
+ */
+export function championName(
+  row: { id: string; name: string },
+  people: ReadonlyArray<{ peerId: string; account: string; nickname: string }>,
+): string {
+  const p = people.find((x) => x.peerId === row.id);
+  if (p) return p.nickname || p.account;
+  return /^.+ \((.+)\)$/.exec(row.name)?.[1] ?? row.name;
+}

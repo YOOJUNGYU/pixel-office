@@ -58,9 +58,14 @@ describe('parseDown', () => {
       { t: 'join', id: 'a', pk },
       { t: 'leave', id: 'a' },
       { t: 'w', w: [wire()] },
+      { t: 'arcade', game: 'cable', rows: [{ id: 'a', name: 'kim', score: 9, at: 1 }] },
     ]) {
       expect(parseDown(JSON.stringify(f))).toEqual(f);
     }
+  });
+  it('drops an arcade frame without a game name or rows', () => {
+    expect(parseDown(JSON.stringify({ t: 'arcade', game: 5, rows: [] }))).toBeNull();
+    expect(parseDown(JSON.stringify({ t: 'arcade', game: 'cable', rows: {} }))).toBeNull();
   });
   it('round-trips net tags and you', () => {
     const f = { t: 'roster', you: 'deadbeef', peers: [{ id: 'a', pk, net: '0123abcd' }] };

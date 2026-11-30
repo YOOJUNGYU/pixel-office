@@ -29,6 +29,7 @@ import { useEditorKeyboard } from './hooks/useEditorKeyboard.js';
 import { useExtensionMessages } from './hooks/useExtensionMessages.js';
 import { useIsMobile } from './hooks/useIsMobile.js';
 import { type Key, t, useLang } from './i18n.js';
+import { ArcadeChampions } from './lan/ArcadeChampions.js';
 import { ArcadePanel } from './lan/ArcadePanel.js';
 import { AvatarAgentList } from './lan/AvatarAgentList.js';
 import { useAvatarKeys } from './lan/avatarKeys.js';
@@ -608,6 +609,15 @@ function App() {
             onClose={closeList}
           />
         )}
+
+        <ArcadeChampions
+          officeState={officeState}
+          people={people}
+          relayConnected={relay.state === 'connected'}
+          containerRef={containerRef}
+          zoom={editor.zoom}
+          panRef={editor.panRef}
+        />
 
         <RoomPlates
           officeState={officeState}

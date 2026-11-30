@@ -744,7 +744,7 @@ const ko = {
     '설정 → 내 프로필에서 캐릭터(사람 6종, 펫 Claudio·Gitcat), 색, 닉네임, 이름표 색, 상태 메시지 색(배경·글자·테두리)을 골라요.\n옷장에서는 몸, 눈, 머리, 옷, 신발, 모자, 장신구를 하나씩 고르고 색을 바꿔요.\n이름 앞에는 항상 PC 계정 이름이 붙어요. 닉네임이 겹치면 나중에 정한 쪽에 · a1b2 같은 표시가 붙습니다.',
   'manual.arcade.title': '오락실',
   'manual.arcade.body':
-    '대기실 윗벽 게임기 여섯 대: 방화벽 깨기, 케이블, 버그 잡기, 드론 배송, 머지, 랙 쌓기.\n게임기 앞 의자에 앉으면 바로 시작돼요. 왼쪽에 하는 법, 오른쪽에 명예의 전당.\n게임기 하나에 한 명씩. 점수는 중계 서버가 입력을 다시 돌려 매겨요. M이나 🔊로 소리를 끄고, Esc로 그만둡니다.',
+    '대기실 윗벽 게임기 여섯 대: 방화벽 깨기, 케이블, 버그 잡기, 드론 배송, 머지, 랙 쌓기.\n게임기 앞 의자에 앉으면 바로 시작돼요. 왼쪽에 하는 법, 오른쪽에 명예의 전당. 게임기 위 금메달 명패가 지금 1위예요.\n게임기 하나에 한 명씩. 점수는 중계 서버가 입력을 다시 돌려 매겨요. M이나 🔊로 소리를 끄고, Esc로 그만둡니다.',
   'manual.switcher.title': '오피스 바꾸기',
   'manual.switcher.body':
     '화면 맨 위 버튼으로 🏠 개인용, 🌐 공개 오피스, 🔒 팀을 언제든 오가요.\n배치는 오피스마다 따로고, 캐릭터 위치는 개인용과 공개·팀이 따로 기억돼요. 상태 메시지는 쓴 오피스에서만 보여요. 마지막에 고른 오피스로 다시 열립니다.',
@@ -1573,7 +1573,7 @@ const en: Record<Key, string> = {
     'Settings → My profile: character (6 people, pets Claudio and Gitcat), colour, nickname, name tag colours and status message colours (background, text, border).\nThe wardrobe picks body, eyes, hair, clothes, shoes, hats and accessories one by one, each with its colours.\nYour PC account always comes before the name. On a nickname clash, whoever set it later gets a mark like · a1b2.',
   'manual.arcade.title': 'Arcade',
   'manual.arcade.body':
-    'Six cabinets on the lounge top wall: Firewall Breaker, Cable Run, Bug Squash, Drone Delivery, Merge, Rack Stack.\nSit on the chair in front of one and its game starts at once: how to play on the left, the hall of fame on the right.\nOne player per cabinet. The relay replays your inputs to score them. M or 🔊 mutes, Esc quits.',
+    'Six cabinets on the lounge top wall: Firewall Breaker, Cable Run, Bug Squash, Drone Delivery, Merge, Rack Stack.\nSit on the chair in front of one and its game starts at once: how to play on the left, the hall of fame on the right. The gold-medal plate over each cabinet names its current #1.\nOne player per cabinet. The relay replays your inputs to score them. M or 🔊 mutes, Esc quits.',
   'manual.switcher.title': 'Switching offices',
   'manual.switcher.body':
     'The buttons at the top switch between 🏠 Personal, 🌐 Public office and 🔒 your team at any time.\nEach office has its own layout; your character spot is kept apart for Personal and for public/team, and a status message shows only in the office you wrote it in. The app reopens in the one you used last.',

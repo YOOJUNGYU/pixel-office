@@ -13,7 +13,7 @@ import {
   parseArcadeSubmit,
   parseArcadeTicket,
 } from '../../../core/src/arcade.js';
-import type { GameId } from '../../../core/src/lan.js';
+import { type GameId, isGameId } from '../../../core/src/lan.js';
 import { ARCADE_BOARD_CACHE_MS, ARCADE_HTTP_TIMEOUT_MS } from '../constants.js';
 import { relayHttpOrigin } from './relay.js';
 
@@ -31,6 +31,9 @@ export interface ArcadeClient {
     inputs: unknown;
   }): Promise<ArcadeSubmitResult>;
   board(): Promise<ArcadeBoards | null>;
+  /** The relay pushed one game's new rows: every board with them in (cached ones refreshed,
+   *  else fetched); null = bad game or rows, or the relay could not be reached. */
+  pushed(game: string, rows: unknown[]): Promise<ArcadeBoards | null>;
 }
 
 const REFUSALS = new Set(['bad', 'sig', 'expired', 'used', 'replay', 'time']);
@@ -88,6 +91,14 @@ export function arcadeClient(relayUrl: string): ArcadeClient | null {
       } catch {
         return null;
       }
+    },
+    async pushed(game, rows) {
+      if (!isGameId(game)) return null;
+      const one = parseArcadeBoard({ boards: { [game]: rows } })?.[game];
+      if (!one) return null;
+      if (!cache) return this.board();
+      cache.boards = { ...cache.boards, [game]: one };
+      return cache.boards;
     },
   };
 }
