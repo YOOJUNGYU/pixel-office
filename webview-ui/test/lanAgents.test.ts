@@ -190,9 +190,7 @@ test('a new child never keeps its spawn seat while its siblings pick theirs', ()
   // addAgent seats every new character at a random seat first; when that spawn seat of the
   // second child was right beside the parent, the first child had to skip it (CI flake).
   const { os, lan } = setup();
-  const coding = [...os.seats.entries()].filter(
-    ([u]) => os.seatZone(u) === '코딩실' && os.agentMaySit(u),
-  );
+  const coding = [...os.seats.entries()].filter(([u]) => os.seatZone(u) === '코딩실');
   const dist = (a: { seatCol: number; seatRow: number }, b: typeof a) =>
     Math.abs(a.seatCol - b.seatCol) + Math.abs(a.seatRow - b.seatRow);
   // A parent seat with only two seats within 4 tiles.
