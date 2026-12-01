@@ -17,15 +17,30 @@ export interface InstallInputs {
   /** The browser has `onbeforeinstallprompt` (Chromium): no event = installed or not installable. */
   chromium: boolean;
   userAgent: string;
+  maxTouchPoints?: number;
   /** Epoch ms of the last [Later], or null. */
   dismissedAt: number | null;
   now: number;
 }
 
-export function installMode(i: InstallInputs): InstallMode {
+export function installSnoozed(dismissedAt: number | null, now: number): boolean {
+  return dismissedAt !== null && now - dismissedAt < INSTALL_SNOOZE_MS;
+}
+
+export function installMode(
+  i: InstallInputs,
+  surface: 'desktop' | 'mobile' = 'desktop',
+): InstallMode {
   if (i.standalone || i.readOnly || !i.secure || i.installed) return 'hidden';
-  if (i.dismissedAt !== null && i.now - i.dismissedAt < INSTALL_SNOOZE_MS) return 'hidden';
+  // Mobile keeps an install action in the header even while its invitation is snoozed.
+  if (surface === 'desktop' && installSnoozed(i.dismissedAt, i.now)) return 'hidden';
   if (i.canPrompt) return 'prompt';
+  if (surface === 'mobile') {
+    const appleMobile =
+      /iPhone|iPad|iPod/.test(i.userAgent) ||
+      (/Macintosh/.test(i.userAgent) && (i.maxTouchPoints ?? 0) > 1);
+    return appleMobile ? 'safari' : 'other';
+  }
   if (i.chromium) return 'hidden';
   return /Safari/.test(i.userAgent) && !/Firefox|FxiOS/.test(i.userAgent) ? 'safari' : 'other';
 }

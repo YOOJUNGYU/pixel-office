@@ -57,6 +57,13 @@ const ko = {
   'mobile.pushError': '알림 설정에 실패했습니다. 네트워크와 알림 권한을 확인하세요.',
   'mobile.pushOff': '세션 알림 끄기',
   'mobile.pushOn': '세션 알림 켜기',
+  'mobile.install': 'PWA 설치',
+  'mobile.installTitle': 'Pixel Office를 홈 화면에 설치',
+  'mobile.installNative': '홈 화면에서 바로 세션을 열 수 있습니다. 아래 버튼을 눌러 설치하세요.',
+  'mobile.installApple':
+    'Safari에서 공유 → 홈 화면에 추가를 누르세요. ‘웹 앱으로 열기’가 보이면 켠 뒤 추가를 누르세요.',
+  'mobile.installMenu':
+    '브라우저 메뉴에서 앱 설치 또는 홈 화면에 추가를 선택하세요. 메뉴가 보이지 않으면 이 주소를 Chrome에서 여세요.',
   'mobile.unsupported': '세션 알림은 지원 브라우저 또는 iPhone 홈 화면 앱에서 켤 수 있습니다.',
   'mobile.invalidCode': '코드가 만료되었거나 일치하지 않습니다. PC에서 새 코드를 확인하세요.',
   'mobile.pcOffline': 'PC와의 연결을 확인하세요.',
@@ -955,6 +962,14 @@ const en: Record<Key, string> = {
   'mobile.pushError': 'Check your connection and notification permission, then try again.',
   'mobile.pushOff': 'Turn alerts off',
   'mobile.pushOn': 'Enable session alerts',
+  'mobile.install': 'Install PWA',
+  'mobile.installTitle': 'Add Pixel Office to your Home Screen',
+  'mobile.installNative':
+    'Open your sessions directly from your Home Screen. Tap below to install.',
+  'mobile.installApple':
+    'In Safari, tap Share → Add to Home Screen. If you see Open as Web App, turn it on, then tap Add.',
+  'mobile.installMenu':
+    'Open the browser menu and choose Install app or Add to Home screen. If neither appears, open this address in Chrome.',
   'mobile.unsupported': 'Enable alerts in a supported browser or the iPhone Home Screen app.',
   'mobile.invalidCode': 'The code expired or did not match. Get a new code on your PC.',
   'mobile.pcOffline': 'Check your connection to the PC.',

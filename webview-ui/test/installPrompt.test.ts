@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { INSTALL_SNOOZE_MS } from '../src/constants.js';
 import type { InstallInputs } from '../src/lan/installMode.js';
-import { installMode } from '../src/lan/installMode.js';
+import { installMode, installSnoozed } from '../src/lan/installMode.js';
 
 const NOW = 1_800_000_000_000;
 const SAFARI =
@@ -41,5 +41,27 @@ describe('installMode', () => {
     const manual = { ...tab, canPrompt: false, chromium: false };
     expect(installMode({ ...manual, userAgent: SAFARI })).toBe('safari');
     expect(installMode({ ...manual, userAgent: FIREFOX })).toBe('other');
+  });
+});
+
+describe('mobile install controls', () => {
+  it('snoozes the invitation but keeps native installation one tap away', () => {
+    expect(installSnoozed(NOW - 1, NOW)).toBe(true);
+    expect(installMode({ ...tab, dismissedAt: NOW - 1 }, 'mobile')).toBe('prompt');
+  });
+
+  it('keeps manual installation available before a native event or after consuming it', () => {
+    const manual = { ...tab, canPrompt: false, dismissedAt: NOW - 1 };
+    expect(installMode(manual, 'mobile')).toBe('other');
+    expect(installMode({ ...manual, userAgent: 'iPhone' }, 'mobile')).toBe('safari');
+    expect(installMode({ ...manual, userAgent: SAFARI, maxTouchPoints: 5 }, 'mobile')).toBe(
+      'safari',
+    );
+  });
+
+  it('hides both controls in standalone mode, after installation or on an insecure origin', () => {
+    for (const override of [{ standalone: true }, { installed: true }, { secure: false }]) {
+      expect(installMode({ ...tab, ...override }, 'mobile')).toBe('hidden');
+    }
   });
 });

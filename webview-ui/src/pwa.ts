@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 import { INSTALL_DISMISSED_STORAGE_KEY, VERSION_RELOAD_KEY } from './constants.js';
 import type { InstallMode } from './lan/installMode.js';
-import { installMode } from './lan/installMode.js';
+import { installMode, installSnoozed } from './lan/installMode.js';
 import { reloadTarget } from './lan/versionReload.js';
 
 declare const __APP_VERSION__: string;
@@ -59,6 +59,7 @@ const changed = () => {
 
 /** Register the service worker and capture the install event (call before rendering). */
 export function initPwa(worker = 'sw.js'): void {
+  window.matchMedia('(display-mode: standalone)').addEventListener('change', changed);
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault(); // we show our own popup
     deferred = e as BeforeInstallPromptEvent;
@@ -96,30 +97,48 @@ export function dismissInstall(): void {
 }
 
 /** [Install]: Chromium's own install dialog. */
-export function promptInstall(): void {
+export async function promptInstall(): Promise<boolean> {
   const e = deferred;
+  if (!e) return false;
   deferred = null; // prompt() works once per event
   changed();
-  void e?.prompt().catch(() => {});
+  try {
+    await e.prompt();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-function currentInstallMode(readOnly: boolean): InstallMode {
+export function shouldOfferInstall(): boolean {
+  return !installSnoozed(readDismissed(), Date.now());
+}
+
+function currentInstallMode(readOnly: boolean, surface: 'desktop' | 'mobile'): InstallMode {
   const nav = navigator as Navigator & { standalone?: boolean };
-  return installMode({
-    standalone: window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true,
-    readOnly,
-    secure: window.isSecureContext,
-    installed,
-    canPrompt: deferred !== null,
-    chromium: 'onbeforeinstallprompt' in window,
-    userAgent: navigator.userAgent,
-    dismissedAt: readDismissed(),
-    now: Date.now(),
-  });
+  return installMode(
+    {
+      standalone:
+        window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true,
+      readOnly,
+      secure: window.isSecureContext,
+      installed,
+      canPrompt: deferred !== null,
+      chromium: 'onbeforeinstallprompt' in window,
+      userAgent: navigator.userAgent,
+      maxTouchPoints: navigator.maxTouchPoints,
+      dismissedAt: readDismissed(),
+      now: Date.now(),
+    },
+    surface,
+  );
 }
 
 /** Re-evaluated on install events and [Later]; the 7-day snooze is checked per render. */
-export function useInstallMode(readOnly: boolean): InstallMode {
+export function useInstallMode(
+  readOnly: boolean,
+  surface: 'desktop' | 'mobile' = 'desktop',
+): InstallMode {
   useSyncExternalStore(
     (l) => {
       listeners.add(l);
@@ -127,5 +146,5 @@ export function useInstallMode(readOnly: boolean): InstallMode {
     },
     () => version,
   );
-  return currentInstallMode(readOnly);
+  return currentInstallMode(readOnly, surface);
 }

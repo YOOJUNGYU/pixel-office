@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { t, useLang } from '../i18n.js';
-import { InstallPrompt } from '../lan/InstallPrompt.js';
 import { TranscriptWindow } from '../lan/TranscriptWindow.js';
 import { popoutFind, popoutId } from '../lan/transcriptWindows.js';
 import { UsagePanel } from '../lan/UsagePanel.js';
 import { useThemePref } from '../theme.js';
 import { connectMobile, transport } from '../transport/index.js';
+import { MobileInstall } from './MobileInstall.js';
 
 interface Device {
   pushKey: string;
@@ -286,16 +286,19 @@ export function Mobile() {
   }
   return (
     <main className="mobile-app">
+      <header className="mobile-header">
+        {state === 'ready' && detail ? (
+          <button onClick={back}>{t('mobile.back')}</button>
+        ) : (
+          <strong>Pixel Office</strong>
+        )}
+        <div className="mobile-header-actions">
+          {state === 'ready' && device && <PushButton device={device} />}
+          <MobileInstall />
+        </div>
+      </header>
       {state === 'ready' && device ? (
         <>
-          <header className="mobile-header">
-            {detail ? (
-              <button onClick={back}>{t('mobile.back')}</button>
-            ) : (
-              <strong>Pixel Office</strong>
-            )}
-            <PushButton device={device} />
-          </header>
           {!connected && (
             <div role="status" className="mobile-note">
               {t('mobile.connectingPC')}
@@ -315,7 +318,6 @@ export function Mobile() {
         </>
       ) : (
         <div className="mobile-pair pixel-panel">
-          <strong>Pixel Office</strong>
           {state === 'pair' ? (
             <form
               onSubmit={(e) => {
@@ -364,7 +366,6 @@ export function Mobile() {
           )}
         </div>
       )}
-      {!detail && <InstallPrompt readOnly={false} />}
     </main>
   );
 }
