@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { INSTALL_SNOOZE_MS } from '../src/constants.js';
 import type { InstallInputs } from '../src/lan/installMode.js';
@@ -45,6 +45,23 @@ describe('installMode', () => {
 });
 
 describe('mobile install controls', () => {
+  it('calls the direct browser API on the tap without an install event and allows retry after rejection', async () => {
+    const install = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException('Canceled', 'AbortError'))
+      .mockResolvedValueOnce({});
+    vi.stubGlobal('navigator', { install });
+    try {
+      const { promptInstall } = await import('../src/pwa.js');
+      const firstTap = promptInstall();
+      expect(install).toHaveBeenCalledTimes(1);
+      expect(await firstTap).toBe(false);
+      expect(await promptInstall()).toBe(true);
+      expect(install).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('snoozes the invitation but keeps native installation one tap away', () => {
     expect(installSnoozed(NOW - 1, NOW)).toBe(true);
     expect(installMode({ ...tab, dismissedAt: NOW - 1 }, 'mobile')).toBe('prompt');
@@ -59,8 +76,12 @@ describe('mobile install controls', () => {
     );
   });
 
-  it('hides both controls in standalone mode, after installation or on an insecure origin', () => {
-    for (const override of [{ standalone: true }, { installed: true }, { secure: false }]) {
+  it('explains the HTTPS requirement on an insecure mobile connection', () => {
+    expect(installMode({ ...tab, secure: false }, 'mobile')).toBe('connection');
+  });
+
+  it('hides both controls in standalone mode or after installation', () => {
+    for (const override of [{ standalone: true }, { installed: true }]) {
       expect(installMode({ ...tab, ...override }, 'mobile')).toBe('hidden');
     }
   });

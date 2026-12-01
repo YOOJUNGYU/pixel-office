@@ -50,6 +50,9 @@ interface BeforeInstallPromptEvent extends Event {
 
 let deferred: BeforeInstallPromptEvent | null = null;
 let installed = false;
+function installNavigator() {
+  return navigator as Navigator & { install?: () => Promise<unknown> };
+}
 let version = 0;
 const listeners = new Set<() => void>();
 const changed = () => {
@@ -99,7 +102,19 @@ export function dismissInstall(): void {
 /** [Install]: Chromium's own install dialog. */
 export async function promptInstall(): Promise<boolean> {
   const e = deferred;
-  if (!e) return false;
+  if (!e) {
+    const nav = installNavigator();
+    if (typeof nav.install !== 'function') return false;
+    try {
+      await nav.install();
+      installed = true;
+      changed();
+      return true;
+    } catch {
+      // AbortError can mean cancellation or that this device cannot install the app.
+      return false;
+    }
+  }
   deferred = null; // prompt() works once per event
   changed();
   try {
@@ -123,7 +138,9 @@ function currentInstallMode(readOnly: boolean, surface: 'desktop' | 'mobile'): I
       readOnly,
       secure: window.isSecureContext,
       installed,
-      canPrompt: deferred !== null,
+      canPrompt:
+        deferred !== null ||
+        (surface === 'mobile' && typeof installNavigator().install === 'function'),
       chromium: 'onbeforeinstallprompt' in window,
       userAgent: navigator.userAgent,
       maxTouchPoints: navigator.maxTouchPoints,

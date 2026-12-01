@@ -41,6 +41,10 @@ const ko = {
   'mobile.busy': '이 세션에 전송 중입니다. 잠시 후 다시 시도하세요.',
   'mobile.deliveryError': '전달을 확인하지 못했습니다. PC에서 세션 및 CLI의 상태를 확인하세요.',
   'mobile.channel': 'Claude 채널로 전달했습니다.',
+  'mobile.channelMissing': '읽기 전용 · Claude 입력 채널 연결 방법',
+  'mobile.channelResumeHelp':
+    'PC에서 기존 대화를 종료한 뒤, 같은 프로젝트에서 아래 세션 ID로 Pixel Office 입력 채널을 연결해 재개하세요. 연결되면 여기에 입력창이 열립니다.',
+  'mobile.channelGuide': 'PC에서 채널 연결하기',
   'mobile.queuedOffline': '대기열에 저장했습니다. PC에서 세션을 열면 이어집니다.',
   'mobile.queued': 'Codex 대기열에 저장했습니다.',
   'mobile.noResponse': '응답을 받지 못했습니다. 연결을 확인한 뒤 같은 내용으로 다시 시도하세요.',
@@ -58,6 +62,15 @@ const ko = {
   'mobile.pushOff': '세션 알림 끄기',
   'mobile.pushOn': '세션 알림 켜기',
   'mobile.install': 'PWA 설치',
+  'mobile.installHelp': 'PWA 설치 방법',
+  'mobile.certificateGuide': '인증서 설치 안내',
+  'mobile.setupGuideUrl': 'https://yoojungyu.github.io/pixel-office/install.html',
+  'mobile.installIncomplete':
+    '설치가 완료되지 않았습니다. 다시 시도하거나 브라우저 메뉴에서 홈 화면에 추가하세요.',
+  'mobile.installConnection':
+    '앱을 설치하려면 PC의 모바일 접속 QR에 표시된 HTTPS 주소를 휴대폰 브라우저에서 여세요.',
+  'mobile.installTrust':
+    '접속할 때 인증서 경고가 떴나요? NetBird 자동 연결에서는 PC의 QR 메뉴에서 공개 인증서를 받아 휴대폰에서 신뢰한 뒤, 경고 없이 QR 주소를 다시 여세요.',
   'mobile.installTitle': 'Pixel Office를 홈 화면에 설치',
   'mobile.installNative': '홈 화면에서 바로 세션을 열 수 있습니다. 아래 버튼을 눌러 설치하세요.',
   'mobile.installApple':
@@ -241,6 +254,9 @@ const ko = {
   'transcript.mineOnly': '내 프롬프트만',
   'transcript.mineOnlyTip': '내가 입력한 프롬프트만 보기 (Alt+↑/↓: 프롬프트 사이 이동)',
   'transcript.minimap': '세션 전체 지도 (클릭·드래그로 이동)',
+  'transcript.mapTitle': '세션 지도',
+  'transcript.mapHelp':
+    '불러온 대화가 왼쪽(이전)에서 오른쪽(최근)으로 이어집니다. 테두리는 현재 읽는 범위입니다. 색 막대를 누르거나 끌어 이동하세요.',
   'transcript.clipped': '… {kb} KB 생략',
   'transcript.kind.user': '사용자',
   'transcript.kind.assistant': '답변',
@@ -946,6 +962,10 @@ const en: Record<Key, string> = {
   'mobile.busy': 'A prompt is being sent to this session. Try again shortly.',
   'mobile.deliveryError': 'Delivery could not be confirmed. Check the session and CLI on your PC.',
   'mobile.channel': 'Sent to the Claude channel.',
+  'mobile.channelMissing': 'Read-only · Connect the Claude input channel',
+  'mobile.channelResumeHelp':
+    'Close the existing conversation on your PC, then resume it in the same project using this session ID with the Pixel Office channel. The input box appears here when it connects.',
+  'mobile.channelGuide': 'Connect the channel on your PC',
   'mobile.queuedOffline': 'Queued. Open the session on your PC to continue.',
   'mobile.queued': 'Added to the Codex queue.',
   'mobile.noResponse': 'No response received. Check your connection and retry the same prompt.',
@@ -963,6 +983,15 @@ const en: Record<Key, string> = {
   'mobile.pushOff': 'Turn alerts off',
   'mobile.pushOn': 'Enable session alerts',
   'mobile.install': 'Install PWA',
+  'mobile.installHelp': 'PWA install help',
+  'mobile.certificateGuide': 'Certificate setup guide',
+  'mobile.setupGuideUrl': 'https://yoojungyu.github.io/pixel-office/install-en.html',
+  'mobile.installIncomplete':
+    'Installation did not finish. Try again or choose Add to Home Screen from the browser menu.',
+  'mobile.installConnection':
+    'To install the app, open the HTTPS address shown in the mobile QR menu on your PC in your phone’s browser.',
+  'mobile.installTrust':
+    'Saw a certificate warning? For automatic NetBird setup, get the public certificate from the QR menu on your PC, trust it on your phone, and reopen the QR address without a warning.',
   'mobile.installTitle': 'Add Pixel Office to your Home Screen',
   'mobile.installNative':
     'Open your sessions directly from your Home Screen. Tap below to install.',
@@ -1148,6 +1177,9 @@ const en: Record<Key, string> = {
   'transcript.mineOnly': 'My prompts',
   'transcript.mineOnlyTip': 'Show only the prompts I typed (Alt+↑/↓: jump between prompts)',
   'transcript.minimap': 'Whole session (click or drag to move)',
+  'transcript.mapTitle': 'Session map',
+  'transcript.mapHelp':
+    'Loaded entries run from oldest to newest, left to right. The outline shows what you’re reading. Tap or drag the colored bar to move.',
   'transcript.clipped': '… {kb} KB left out',
   'transcript.kind.user': 'User',
   'transcript.kind.assistant': 'Reply',

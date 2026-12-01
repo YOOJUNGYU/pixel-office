@@ -33,10 +33,7 @@ export function PairPhone({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(true);
   const [expired, setExpired] = useState(false);
   const [request, setRequest] = useState(0);
-  const guide =
-    'https://yoojungyu.github.io/pixel-office/' +
-    (lang === 'ko' ? 'install.html' : 'install-en.html') +
-    '#mobile';
+  const guide = t('mobile.setupGuideUrl') + '#mobile';
 
   useEffect(() => {
     const controller = new AbortController();

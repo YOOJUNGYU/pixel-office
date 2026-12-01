@@ -7,6 +7,8 @@ import { dismissInstall, promptInstall, shouldOfferInstall, useInstallMode } fro
 export function MobileInstall() {
   const mode = useInstallMode(false, 'mobile');
   const [open, setOpen] = useState(shouldOfferInstall);
+  const [pending, setPending] = useState(false);
+  const [incomplete, setIncomplete] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const visible = open && mode !== 'hidden';
   useEffect(() => {
@@ -22,21 +24,28 @@ export function MobileInstall() {
   }
 
   async function install() {
+    if (pending) return;
     if (mode !== 'prompt') {
       setOpen(true);
       return;
     }
     // The browser requires prompt() during the tap, before any asynchronous work.
+    setPending(true);
+    setIncomplete(false);
     const prompted = promptInstall();
     dismiss();
-    if (!(await prompted)) setOpen(true);
+    if (!(await prompted)) {
+      setIncomplete(true);
+      setOpen(true);
+    }
+    setPending(false);
   }
 
   if (mode === 'hidden') return null;
   return (
     <>
-      <button type="button" onClick={() => void install()}>
-        {t('mobile.install')}
+      <button type="button" disabled={pending} onClick={() => void install()}>
+        {mode === 'prompt' ? t('mobile.install') : t('mobile.installHelp')}
       </button>
       {visible && (
         <dialog
@@ -53,11 +62,23 @@ export function MobileInstall() {
           <p id="mobile-install-help">
             {mode === 'prompt'
               ? t('mobile.installNative')
-              : mode === 'safari'
-                ? t('mobile.installApple')
-                : t('mobile.installMenu')}
+              : mode === 'connection'
+                ? t('mobile.installConnection')
+                : mode === 'safari'
+                  ? t('mobile.installApple')
+                  : t('mobile.installMenu')}
           </p>
+          {incomplete && <p role="status">{t('mobile.installIncomplete')}</p>}
+          {(mode !== 'prompt' || incomplete) && <p>{t('mobile.installTrust')}</p>}
           <div className="mobile-install-actions">
+            <a
+              className="mobile-certificate-guide"
+              href={t('mobile.setupGuideUrl') + '#mobile-certificate'}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('mobile.certificateGuide')}
+            </a>
             <Button size="sm" onClick={dismiss}>
               {t('install.later')}
             </Button>

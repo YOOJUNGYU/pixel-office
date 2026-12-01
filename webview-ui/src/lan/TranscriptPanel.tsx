@@ -85,6 +85,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   /** scrollHeight at the last layout: an earlier page shifts the view by what it added. */
   const lastHeight = useRef(0);
   const [newBelow, setNewBelow] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const { info, entries } = state;
   const [zoom, setZoom] = useState(readZoom);
   const changeZoom = (z: number) => {
@@ -117,7 +118,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     prev.current = { len, start };
     // No scrollbar yet, so no scroll to the top: fetch the earlier page now.
     if (more && !loading && el.scrollHeight <= el.clientHeight) onLoadEarlier();
-  }, [len, start, error, more, loading, onLoadEarlier, zoom]);
+  }, [len, start, error, more, loading, onLoadEarlier, zoom, mapOpen]);
   // After every layout (declared last, so after the correction above).
   useLayoutEffect(() => {
     if (scroller.current) lastHeight.current = scroller.current.scrollHeight;
@@ -170,6 +171,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     }
   }, [find, matches, more, loading, info, onLoadEarlier]);
   const shell = info?.kind === 'shell';
+  const mobile = document.documentElement.dataset.mobile === 'true';
   const shown = useMemo(
     () =>
       entries
@@ -286,12 +288,29 @@ export const TranscriptPanel = memo(function TranscriptPanel({
       )}
       <StatusBar status={status} activity={activity} agent={agent} context={state.context} />
       {info && info.kind !== 'shell' && <ActivityStrip entries={entries} more={state.more} />}
+      {mobile && info && !shell && (
+        <>
+          <button
+            type="button"
+            className="mobile-map-toggle"
+            aria-expanded={mapOpen}
+            aria-controls="session-map"
+            onClick={() => setMapOpen(!mapOpen)}
+          >
+            {t('transcript.mapTitle')}
+            <span aria-hidden="true">{mapOpen ? '▴' : '▾'}</span>
+          </button>
+          <div id="session-map" className="mobile-map-panel" hidden={!mapOpen}>
+            {mapOpen && <Minimap scroller={scroller} content={content} horizontal />}
+          </div>
+        </>
+      )}
       <div className="relative flex-1 min-h-0">
         <div
           ref={scroller}
           tabIndex={0}
           className="absolute inset-y-0 left-0 overflow-y-auto pixel-scrollbar px-8 py-6 text-sm leading-normal"
-          style={{ right: shell ? 0 : TRANSCRIPT_MINIMAP_WIDTH_PX }}
+          style={{ right: shell || mobile ? 0 : TRANSCRIPT_MINIMAP_WIDTH_PX }}
           onScroll={(e) => {
             const el = e.currentTarget;
             atBottom.current = isAtBottom(el.scrollTop, el.clientHeight, el.scrollHeight);
@@ -325,7 +344,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
             {error && <Note>{t(`transcript.${error}`)}</Note>}
           </div>
         </div>
-        {!shell && <Minimap scroller={scroller} content={content} />}
+        {!mobile && !shell && <Minimap scroller={scroller} content={content} />}
         {newBelow && (
           <button
             type="button"
@@ -467,9 +486,11 @@ function Legend({
 function Minimap({
   scroller,
   content,
+  horizontal = false,
 }: {
   scroller: RefObject<HTMLDivElement | null>;
   content: RefObject<HTMLDivElement | null>;
+  horizontal?: boolean;
 }) {
   const [marks, setMarks] = useState<Array<{ top: number; h: number; m: MapMark }>>([]);
   const [view, setView] = useState({ top: 0, h: 1 });
@@ -517,6 +538,57 @@ function Minimap({
     const f = (e.clientY - r.top) / r.height;
     el.scrollTop = f * el.scrollHeight - el.clientHeight / 2;
   };
+  if (horizontal) {
+    const progress = view.h < 1 ? Math.round((1000 * view.top) / (1 - view.h)) : 0;
+    return (
+      <>
+        <p id="session-map-help">{t('transcript.mapHelp')}</p>
+        <div className="mobile-map-track" data-transcript-minimap>
+          {marks.map((mark, i) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              style={{
+                left: `${mark.top * 100}%`,
+                width: `max(1px, ${mark.h * 100}%)`,
+                background: markColor(mark.m),
+              }}
+            />
+          ))}
+          <span
+            className="mobile-map-viewport"
+            aria-hidden="true"
+            style={{ left: `${view.top * 100}%`, width: `${view.h * 100}%` }}
+          />
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            value={progress}
+            aria-label={t('transcript.mapTitle')}
+            aria-describedby="session-map-help"
+            aria-valuetext={`${Math.round(progress / 10)}%`}
+            disabled={view.h >= 1}
+            style={{ '--map-thumb': `${view.h * 100}%` } as CSSProperties}
+            onChange={(e) => {
+              const el = scroller.current;
+              if (el)
+                el.scrollTop =
+                  (e.currentTarget.valueAsNumber / 1000) * (el.scrollHeight - el.clientHeight);
+            }}
+          />
+        </div>
+        <ul className="mobile-map-legend">
+          {MAP_LEGEND.map((m) => (
+            <li key={m}>
+              <i aria-hidden="true" style={{ background: markColor(m) }} />
+              {markLabel(m)}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
   return (
     <div
       data-transcript-minimap

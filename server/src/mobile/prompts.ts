@@ -26,7 +26,9 @@ function target(lookup: Lookup, id: string) {
   if (domain !== 'local' && !wslHome) return;
   if (source.provider === 'claude') {
     const channel = channelAddress(key, wslHome?.[1]);
-    return channel ? { mode: 'channel' as const, channel, domain } : undefined;
+    return channel
+      ? { mode: 'channel' as const, channel, domain }
+      : { mode: 'channel-required' as const };
   }
   return { mode: 'queue' as const, key, domain, user: wslHome?.[2] };
 }
@@ -51,7 +53,7 @@ export class MobilePrompts {
       return old.result;
     }
     const t = target(this.lookup, id);
-    if (!t) throw new Error('read-only');
+    if (!t || t.mode === 'channel-required') throw new Error('read-only');
     const session = id.replace(/^usage:/, '');
     if (this.busy.has(session) || this.receipts.size >= 256) throw new Error('busy');
     this.busy.add(session);
@@ -59,7 +61,10 @@ export class MobilePrompts {
     this.receipts.set(key, { id, text, result, at: Date.now() });
     return result;
   }
-  private async deliver(t: NonNullable<ReturnType<typeof target>>, text: string) {
+  private async deliver(
+    t: Exclude<NonNullable<ReturnType<typeof target>>, { mode: 'channel-required' }>,
+    text: string,
+  ) {
     if (t.mode === 'channel') {
       const { port, token } = t.channel;
       const base = 'http://127.0.0.1:' + port.toString();

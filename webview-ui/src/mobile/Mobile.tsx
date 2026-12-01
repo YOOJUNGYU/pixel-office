@@ -36,15 +36,33 @@ function Composer({ id }: { id: string }) {
   const attempt = useRef<{ text: string; request: string } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void fetch('/api/prompt?id=' + encodeURIComponent(id), { signal: controller.signal })
-      .then(async (r) => {
+    let timer: ReturnType<typeof setTimeout>;
+    let checking = false;
+    async function refresh() {
+      if (checking || document.hidden || controller.signal.aborted) return;
+      checking = true;
+      clearTimeout(timer);
+      try {
+        const r = await fetch('/api/prompt?id=' + encodeURIComponent(id), {
+          signal: controller.signal,
+        });
         if (!r.ok) throw new Error();
-        setMode((await r.json()).mode);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setMode('unavailable');
-      });
-    return () => controller.abort();
+        const next = (await r.json()).mode;
+        if (!controller.signal.aborted) setMode(next);
+      } catch {
+        if (!controller.signal.aborted) setMode((old) => (old === 'loading' ? 'unavailable' : old));
+      } finally {
+        checking = false;
+        if (!controller.signal.aborted) timer = setTimeout(refresh, 5000);
+      }
+    }
+    void refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [id]);
   const sending = useRef(false);
   async function send() {
@@ -88,6 +106,17 @@ function Composer({ id }: { id: string }) {
   }
   if (mode === 'loading') return <p className="mobile-note">{t('mobile.checkingInput')}</p>;
   if (mode === 'unavailable') return <p className="mobile-note">{t('mobile.unavailable')}</p>;
+  if (mode === 'channel-required')
+    return (
+      <details className="mobile-note mobile-channel-help">
+        <summary>{t('mobile.channelMissing')}</summary>
+        <p>{t('mobile.channelResumeHelp')}</p>
+        <code>mobile-claude --resume {id.replace(/^usage:/, '')}</code>
+        <a href={t('mobile.setupGuideUrl') + '#mobile-claude'} target="_blank" rel="noreferrer">
+          {t('mobile.channelGuide')}
+        </a>
+      </details>
+    );
   if (mode === 'read') return <p className="mobile-note">{t('mobile.readOnly')}</p>;
   return (
     <form

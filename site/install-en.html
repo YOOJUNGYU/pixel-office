@@ -161,20 +161,32 @@
   <p>Starting with v1.0.83, opening <b>Mobile access QR</b> on your PC detects its NetBird address and sets up HTTPS and its certificate automatically.</p>
   <ol>
     <li><b>Join the same network.</b> Install NetBird on your PC and phone, sign in to the same NetBird network and allow the VPN connection on the phone. <a href="https://docs.netbird.io/get-started/install">NetBird installation guide</a></li>
-    <li><b>Trust the certificate on your phone once.</b> Open <b>Mobile access QR → Download this PC’s public certificate</b> at the top left of the desktop office. Transfer <code>PixelOffice-CA.cer</code> directly to your phone.
+    <li id="mobile-certificate"><b>Trust the certificate on your phone once.</b> Open <b>Mobile access QR → Download this PC’s public certificate</b> at the top left of the desktop office. Transfer <code>PixelOffice-CA.cer</code> directly to your phone.
       <ul>
         <li>On iPhone, open the file, install the downloaded profile in Settings, then enable full trust for this Pixel Office certificate in <b>General → About → Certificate Trust Settings</b>. <a href="https://support.apple.com/en-us/102390">Apple guide</a></li>
         <li>On Android, open the security settings and select the file under <b>Install a certificate → CA certificate</b>. Menu names vary by device. <a href="https://support.google.com/pixelphone/answer/2844832">Android guide</a></li>
       </ul>
     </li>
-    <li><b>Scan the QR code and install the app.</b> An installation guide appears on your first visit. If you dismiss it, tap <b>Install PWA</b> at the top right. Confirm installation if the browser prompts you. On iPhone, choose <b>Share → Add to Home Screen</b> in Safari and enable Open as Web App if shown. On Android, if no install prompt appears, choose <b>Install app</b> or <b>Add to Home screen</b> from the browser menu.</li>
+    <li><b>Scan the QR code and install the app.</b> An installation guide appears on your first visit. If you dismiss it, tap <b>Install PWA</b> at the top right. In browsers without a direct install option, tap <b>PWA install help</b>. Confirm installation if the browser prompts you. On iPhone, choose <b>Share → Add to Home Screen</b> in Safari and enable Open as Web App if shown. On Android, if no install prompt appears, choose <b>Install app</b> or <b>Add to Home screen</b> from the browser menu.</li>
     <li><b>Approve the device.</b> Launch the app from the home screen. Enter a device name and the eight-digit code beside the QR. Match the six-digit number on both screens and click <b>Approve</b> on the PC. The pairing code and approval request each expire after five minutes. To revoke a device’s access and alerts, open <b>Approved devices</b> in the same menu.</li>
     <li><b>Enable session alerts.</b> Tap <b>Enable session alerts</b> on the phone and allow notifications. Keep Pixel Office running on the PC to receive alerts when a session finishes or needs your response, even with the mobile app closed. On iPhone, use the installed Home Screen app on iOS 16.4 or later. <a href="https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/">Web Push on iPhone</a></li>
   </ol>
+  <p>Expand <b>Session map</b> in a session to see the entry colors and the range you are reading. Tap or drag the horizontal bar to navigate. Tap the heading again to collapse it.</p>
   <details><summary>Connection troubleshooting</summary>
+    <p>The QR address uses HTTPS. If your browser shows a certificate warning, close the tab, complete the certificate trust step above, and reopen the QR address. Continuing past the warning does not establish trust on the phone.</p>
     <p>If the QR code is missing, check that NetBird is connected on the PC, then choose <b>Reconnect</b>. If the page does not open after scanning, check the phone’s VPN connection. On managed networks, the phone needs access to TCP 47802 on the PC. <a href="https://docs.netbird.io/manage/access-control/manage-network-access">NetBird access policy guide</a></p>
     <p>If the PC’s NetBird address changes or its certificate is renewed, download the current certificate from the QR menu and install it on your phone.</p>
   </details>
+  <div id="mobile-claude"><h3>When a Claude session opens read-only</h3>
+    <p>A running Claude Code session needs the Pixel Office channel to accept mobile input. Once its current work is finished, close the existing conversation on the PC. In a terminal in the same project and user account, replace SESSION_UUID in the command below with the session ID shown on your phone.</p>
+    <p>Windows PowerShell</p>
+    <pre><code>&amp; "$env:ProgramFiles\PixelOffice\node.exe" "$env:ProgramFiles\PixelOffice\app\cli.js" mobile-claude --resume SESSION_UUID</code></pre>
+    <p>macOS</p>
+    <pre><code>"/Applications/Pixel Office.app/Contents/Resources/node" "/Applications/Pixel Office.app/Contents/Resources/app/cli.js" mobile-claude --resume SESSION_UUID</code></pre>
+    <p>WSL</p>
+    <pre><code>node "/mnt/c/Program Files/PixelOffice/app/cli.js" mobile-claude --resume SESSION_UUID</code></pre>
+    <p>These commands use the default installation paths. WSL needs Node.js and curl in the same distro as Claude. Your Claude Code account and organization must allow channels. The open session detail shows an input box when the channel connects. <a href="https://code.claude.com/docs/en/channels-reference">Claude Code channels reference</a></p>
+  </div>
 </section>
 
 <section id="trouble">

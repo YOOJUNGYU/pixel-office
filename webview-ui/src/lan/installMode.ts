@@ -2,7 +2,7 @@
 import { INSTALL_SNOOZE_MS } from '../constants.js';
 
 /** What the install popup shows: Chromium's install button, manual steps, or nothing. */
-export type InstallMode = 'hidden' | 'prompt' | 'safari' | 'other';
+export type InstallMode = 'hidden' | 'prompt' | 'safari' | 'other' | 'connection';
 
 export interface InstallInputs {
   /** Already running as the installed app. */
@@ -12,7 +12,7 @@ export interface InstallInputs {
   /** Installing needs a secure context (localhost); LAN `http://<IP>` viewers can't. */
   secure: boolean;
   installed: boolean;
-  /** Chromium captured `beforeinstallprompt`. */
+  /** A browser installation API is available for a user gesture. */
   canPrompt: boolean;
   /** The browser has `onbeforeinstallprompt` (Chromium): no event = installed or not installable. */
   chromium: boolean;
@@ -31,7 +31,8 @@ export function installMode(
   i: InstallInputs,
   surface: 'desktop' | 'mobile' = 'desktop',
 ): InstallMode {
-  if (i.standalone || i.readOnly || !i.secure || i.installed) return 'hidden';
+  if (i.standalone || i.readOnly || i.installed) return 'hidden';
+  if (!i.secure) return surface === 'mobile' ? 'connection' : 'hidden';
   // Mobile keeps an install action in the header even while its invitation is snoozed.
   if (surface === 'desktop' && installSnoozed(i.dismissedAt, i.now)) return 'hidden';
   if (i.canPrompt) return 'prompt';
