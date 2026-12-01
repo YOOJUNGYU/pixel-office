@@ -1,11 +1,12 @@
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, openSync, statSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 
+import type { Provider } from '../../../core/src/lan.js';
 import { LAYOUT_FILE_DIR } from '../constants.js';
 import { domainOf } from '../lan/liveness.js';
 import { lastMatch, type TranscriptSource } from '../lan/scanner.js';
@@ -14,24 +15,28 @@ import { channelAddress, uuid } from './claudeChannel.js';
 const run = promisify(execFile);
 type Lookup = (id: string) => TranscriptSource | undefined;
 
+/** Where a transcript lives: this OS, or a WSL distro's own account (only its home's files). */
+function place(file: string) {
+  const domain = domainOf(file);
+  if (domain === 'local') return { domain };
+  const wslHome =
+    /^(\\\\wsl(?:\.localhost|\$)\\[^\\]+\\home\\([^\\]+))\\\.(?:claude|codex)\\/i.exec(file);
+  return wslHome ? { domain, home: wslHome[1], user: wslHome[2] } : undefined;
+}
+type Place = { domain: string; user?: string };
+
 function target(lookup: Lookup, id: string) {
   const key = id.replace(/^usage:/, '');
   if (!uuid.test(key)) return;
   const source = lookup(id);
   if (!source || source.kind !== 'main') return;
-  const domain = domainOf(source.file);
-  const wslHome =
-    domain !== 'local'
-      ? /^(\\\\wsl(?:\.localhost|\$)\\[^\\]+\\home\\([^\\]+))\\\.(?:claude|codex)\\/i.exec(
-          source.file,
-        )
-      : null;
-  if (domain !== 'local' && !wslHome) return;
+  const at = place(source.file);
+  if (!at) return;
   if (source.provider === 'claude') {
-    const channel = channelAddress(key, wslHome?.[1]);
-    if (channel) return { mode: 'channel' as const, channel, domain };
+    const channel = channelAddress(key, at.home);
+    if (channel) return { mode: 'channel' as const, channel, domain: at.domain };
   }
-  const rest = { key, domain, user: wslHome?.[2], file: source.file };
+  const rest = { key, domain: at.domain, user: at.user, file: source.file };
   return source.provider === 'claude'
     ? { mode: 'resume' as const, ...rest }
     : { mode: 'queue' as const, ...rest };
@@ -50,6 +55,17 @@ const CLAUDE_MODES = new Set([
 const MODE_RE = /"permissionMode":"(\w+)"/g;
 const CWD_RE = /"cwd":"((?:[^"\\]|\\.)*)"/g;
 const LOG_MAX_BYTES = 1 << 20;
+// A new session's permission mode, chosen on the phone (bypassPermissions is never offered).
+const NEW_MODES = new Set(['default', 'acceptEdits', 'plan']);
+const FOLDER_SCAN = 60;
+const FOLDER_MAX = 15;
+const MAX_RUNNING = 4;
+interface Folder {
+  id: string;
+  dir: string;
+  domain: string;
+  user?: string;
+}
 const EARLY_EXIT_MS = 3000;
 // Runs the CLI as the distro's default account, only for that account's own transcripts.
 const WSL_SCRIPT =
@@ -62,12 +78,7 @@ const JS_ENTRY = {
 
 /** The CLI to run for `t`: inside its WSL distro, or this OS's install (npm's Windows launcher
  *  is a .cmd file, so its JS entry is run directly, without cmd.exe). */
-function cli(
-  name: 'codex' | 'claude',
-  t: Exclude<Target, { mode: 'channel' }>,
-  args: string[],
-  cwd?: string,
-) {
+function cli(name: Provider, t: Place, args: string[], cwd?: string) {
   if (t.domain !== 'local') {
     if (!t.user) throw new Error('unsupported-account');
     const at = cwd ? ['--cd', cwd] : [];
@@ -113,11 +124,17 @@ export class MobilePrompts {
   private busy = new Set<string>();
   /** Headless Claude runs still working, per session: one at a time. */
   private running = new Map<string, ChildProcess>();
+  /** Folders offered for a new session (from the last `folders()`), by id. */
+  private known = new Map<string, Folder>();
   constructor(
     private lookup: Lookup,
-    /** The session is mid-turn on the PC (a second agent must not work beside it). */
-    private working: (session: string) => boolean = () => false,
-    private logFile = path.join(homedir(), LAYOUT_FILE_DIR, 'mobile-claude.log'),
+    private opts: {
+      /** The session is mid-turn on the PC (a second agent must not work beside it). */
+      working?: (session: string) => boolean;
+      /** Main transcripts of recent sessions, newest first. */
+      recent?: () => { file: string; provider: Provider }[];
+      logFile?: string;
+    } = {},
   ) {}
   mode(id: string) {
     return target(this.lookup, id)?.mode ?? 'read';
@@ -136,7 +153,7 @@ export class MobilePrompts {
     if (
       this.busy.has(session) ||
       this.running.has(session) ||
-      (t.mode === 'resume' && this.working(session)) ||
+      (t.mode === 'resume' && !!this.opts.working?.(session)) ||
       this.receipts.size >= 256
     )
       throw new Error('busy');
@@ -225,37 +242,109 @@ export class MobilePrompts {
     if (!dir || (t.domain === 'local' && !existsSync(dir))) throw new Error('missing-folder');
     const args = ['-p', '--resume', t.key];
     if (mode && CLAUDE_MODES.has(mode)) args.push('--permission-mode', mode);
-    const c = cli('claude', t, args, dir);
+    await this.launch('claude', t, args, dir, text, t.key);
+    return 'resumed';
+  }
+  /** Runs `name` in `dir` with the prompt on stdin, in the background (output to the log).
+   *  A missing CLI, a bad flag or an unknown session fails at once; a turn runs on. */
+  private async launch(
+    name: Provider,
+    at: Place,
+    args: string[],
+    dir: string,
+    text: string,
+    key: string,
+  ) {
+    const c = cli(name, at, args, dir);
+    const file = this.opts.logFile ?? path.join(homedir(), LAYOUT_FILE_DIR, 'mobile-agents.log');
     let log: number;
     try {
-      log = openSync(this.logFile, statSync(this.logFile).size > LOG_MAX_BYTES ? 'w' : 'a', 0o600);
+      log = openSync(file, statSync(file).size > LOG_MAX_BYTES ? 'w' : 'a', 0o600);
     } catch {
-      log = openSync(this.logFile, 'a', 0o600);
+      log = openSync(file, 'a', 0o600);
     }
     let child: ChildProcess;
     try {
       child = spawn(c.command, c.args, {
-        cwd: t.domain === 'local' ? dir : undefined,
+        cwd: at.domain === 'local' ? dir : undefined,
         stdio: ['pipe', log, log],
         windowsHide: true,
       });
     } finally {
       closeSync(log);
     }
-    this.running.set(t.key, child);
+    this.running.set(key, child);
     const done = new Promise<number>((resolve) => {
       child.once('error', () => resolve(-1));
       child.once('exit', (code) => resolve(code ?? 1));
-    }).finally(() => this.running.delete(t.key));
+    }).finally(() => this.running.delete(key));
     child.stdin?.on('error', () => {});
     child.stdin?.end(text);
-    // A missing CLI, a bad flag or an unknown session fails at once; a turn runs on in the background.
     const early = await Promise.race([
       done,
       new Promise<null>((resolve) => setTimeout(resolve, EARLY_EXIT_MS, null).unref()),
     ]);
     if (early === -1) throw new Error('missing-cli');
     if (early !== null && early !== 0) throw new Error('delivery-failed');
-    return 'resumed';
+  }
+  /** The working folders of recent sessions (never a path from the phone), newest first. */
+  async folders() {
+    const seen = new Map<string, Folder>();
+    for (const { file } of (this.opts.recent?.() ?? []).slice(0, FOLDER_SCAN)) {
+      if (seen.size >= FOLDER_MAX) break;
+      const at = place(file);
+      if (!at || (at.domain !== 'local' && !at.user)) continue;
+      const cwd = await stat(file)
+        .then((st) => lastMatch(file, st.size, CWD_RE))
+        .catch(() => null);
+      const dir = cwd && (JSON.parse('"' + cwd + '"') as string);
+      if (!dir || (at.domain === 'local' && !existsSync(dir))) continue;
+      const id = createHash('sha256')
+        .update(at.domain + '\0' + dir)
+        .digest('hex')
+        .slice(0, 16);
+      if (!seen.has(id)) seen.set(id, { id, dir, domain: at.domain, user: at.user });
+    }
+    this.known = seen;
+    return [...seen.values()].map(({ id, dir, domain }) => ({
+      id,
+      path: dir,
+      where: domain === 'local' ? '' : domain,
+    }));
+  }
+  /** A new session in a folder from `folders()`: Claude `-p --session-id`, Codex `exec`. */
+  async start(
+    device: string,
+    request: string,
+    folder: string,
+    provider: Provider,
+    mode: string,
+    text: string,
+  ) {
+    const key = device + request;
+    const old = this.receipts.get(key);
+    const id = 'new:' + folder + provider + mode;
+    if (old) {
+      if (old.id !== id || old.text !== text) throw new Error('request-conflict');
+      return old.result;
+    }
+    if (!this.known.has(folder)) await this.folders();
+    const f = this.known.get(folder);
+    if (!f || !NEW_MODES.has(mode)) throw new Error('missing-folder');
+    if (this.running.size >= MAX_RUNNING || this.receipts.size >= 256) throw new Error('busy');
+    const session = randomUUID();
+    const args =
+      provider === 'claude'
+        ? ['-p', '--session-id', session, '--permission-mode', mode]
+        : [
+            'exec',
+            '--skip-git-repo-check',
+            '--sandbox',
+            mode === 'acceptEdits' ? 'workspace-write' : 'read-only',
+            '-',
+          ];
+    const result = this.launch(provider, f, args, f.dir, text, session).then(() => 'started');
+    this.receipts.set(key, { id, text, result, at: Date.now() });
+    return result;
   }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { MOBILE_PUSH_TIMEOUT_MS } from '../constants.js';
+import { MOBILE_PERMISSION_HINT_MS, MOBILE_PUSH_TIMEOUT_MS } from '../constants.js';
 import { t, useLang } from '../i18n.js';
 import { TranscriptWindow } from '../lan/TranscriptWindow.js';
 import { popoutFind, popoutId } from '../lan/transcriptWindows.js';
@@ -8,6 +8,7 @@ import { UsagePanel } from '../lan/UsagePanel.js';
 import { useThemePref } from '../theme.js';
 import { connectMobile, transport } from '../transport/index.js';
 import { MobileInstall } from './MobileInstall.js';
+import { NewSession } from './NewSession.js';
 
 interface Device {
   pushKey: string;
@@ -174,12 +175,28 @@ function PushButton({ device }: { device: Device }) {
   async function toggle() {
     setBusy(true);
     setMessage('');
+    let asking = false;
     try {
-      if (!enabled) {
-        // An unanswered permission sheet or push registration must never leave the button stuck.
-        const permission = await withTimeout(Notification.requestPermission());
+      if (!enabled && Notification.permission === 'denied') {
+        // Chrome never asks again once blocked: only the site settings can lift it.
+        setMessage(t('mobile.permissionBlocked'));
+        return;
+      }
+      if (!enabled && Notification.permission !== 'granted') {
+        // Chrome may show only a quiet bell (invisible in a home-screen app) instead of a sheet;
+        // an unanswered request must never leave the button stuck.
+        asking = true;
+        setMessage(t('mobile.permissionAsking'));
+        const hint = setTimeout(
+          () => setMessage(t('mobile.permissionQuiet')),
+          MOBILE_PERMISSION_HINT_MS,
+        );
+        const permission = await withTimeout(Notification.requestPermission()).finally(() =>
+          clearTimeout(hint),
+        );
+        asking = false;
         if (permission !== 'granted') {
-          setMessage(t('mobile.permission'));
+          setMessage(t(permission === 'denied' ? 'mobile.permissionBlocked' : 'mobile.permission'));
           return;
         }
       }
@@ -206,9 +223,11 @@ function PushButton({ device }: { device: Device }) {
       }
     } catch (err) {
       setMessage(
-        err instanceof Error && err.message === 'timeout'
-          ? t('mobile.workerPending')
-          : t('mobile.pushError'),
+        asking
+          ? t('mobile.permissionQuiet')
+          : err instanceof Error && err.message === 'timeout'
+            ? t('mobile.workerPending')
+            : t('mobile.pushError'),
       );
     } finally {
       setBusy(false);
@@ -359,6 +378,7 @@ export function Mobile() {
         )}
         <div className="mobile-header-actions">
           {state === 'ready' && detail && <div id="mobile-header-slot" />}
+          {state === 'ready' && !detail && <NewSession />}
           {state === 'ready' && device && !detail && <PushButton device={device} />}
           <MobileInstall />
         </div>

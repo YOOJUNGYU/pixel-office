@@ -562,6 +562,7 @@ export const WS_RECONNECT_DELAYS_MS = [250, 500, 1_000, 2_000, 4_000] as const;
 // catches touch tablets.
 export const MOBILE_MEDIA_QUERY = '(max-width: 768px), ((pointer: coarse) and (max-width: 1024px))';
 export const MOBILE_PUSH_TIMEOUT_MS = 15_000;
+export const MOBILE_PERMISSION_HINT_MS = 4_000;
 
 // ── Touch input (every surface) ──────────────────────────────
 /** Tap slop shared by every touch surface (withinTapSlop): a finger that

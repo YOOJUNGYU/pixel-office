@@ -172,6 +172,39 @@ export async function mobileServer(
       });
     }
   });
+  app.get('/api/folders', async () => ({ folders: await prompts.folders() }));
+  app.post('/api/session', async (req, reply) => {
+    const { folder, provider, mode, text, request } = (req.body ?? {}) as Record<string, unknown>;
+    if (
+      typeof folder !== 'string' ||
+      (provider !== 'claude' && provider !== 'codex') ||
+      typeof mode !== 'string' ||
+      typeof text !== 'string' ||
+      !text.trim() ||
+      text.includes('\0') ||
+      Buffer.byteLength(text) > 24000 ||
+      typeof request !== 'string' ||
+      !uuid.test(request)
+    )
+      return reply.code(400).send();
+    try {
+      const device = devices.identify(req.headers.cookie)!;
+      return { status: await prompts.start(device, request, folder, provider, mode, text) };
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : '';
+      return reply.code(409).send({
+        error: [
+          'busy',
+          'request-conflict',
+          'missing-cli',
+          'unsupported-account',
+          'missing-folder',
+        ].includes(reason)
+          ? reason
+          : 'delivery-failed',
+      });
+    }
+  });
   app.get('/ws/mobile', { websocket: true }, (socket, req) => {
     const id = devices.identify(req.headers.cookie);
     if (!id) return socket.terminate();

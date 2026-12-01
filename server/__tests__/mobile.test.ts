@@ -344,8 +344,11 @@ it.skipIf(process.platform === 'win32')(
         key === id
           ? { kind: 'main', provider: 'claude', file, title: '', folder: '', num: 1 }
           : undefined,
-      () => working,
-      path.join(dir, 'log'),
+      {
+        working: () => working,
+        recent: () => [{ file, provider: 'claude' }],
+        logFile: path.join(dir, 'log'),
+      },
     );
     expect(prompts.mode(id)).toBe('resume');
     working = true;
@@ -357,6 +360,21 @@ it.skipIf(process.platform === 'win32')(
       cwd: realpathSync(dir),
       stdin: '두 줄\n$HOME',
     });
+    // A new session: only a recent session's folder, never a path from the phone.
+    const [folder] = await prompts.folders();
+    expect(folder).toMatchObject({ path: dir, where: '' });
+    await expect(
+      prompts.start('paired', randomUUID(), 'nope', 'claude', 'acceptEdits', 'x'),
+    ).rejects.toThrow('missing-folder');
+    await expect(
+      prompts.start('paired', randomUUID(), folder.id, 'claude', 'bypassPermissions', 'x'),
+    ).rejects.toThrow('missing-folder');
+    expect(await prompts.start('paired', randomUUID(), folder.id, 'claude', 'plan', '새 일')).toBe(
+      'started',
+    );
+    const made = JSON.parse(readFileSync(call, 'utf8'));
+    expect(made.argv).toEqual(['-p', '--session-id', made.argv[2], '--permission-mode', 'plan']);
+    expect(made).toMatchObject({ cwd: realpathSync(dir), stdin: '새 일' });
   },
 );
 
