@@ -1,0 +1,65 @@
+// Never store session data or pairing responses. Only the installation shell is cached.
+const shell = 'pixel-mobile-' + (new URL(self.location.href).searchParams.get('v') || 'dev');
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(shell);
+      const page = await fetch('/', { cache: 'reload' });
+      if (!page.ok) throw new Error('Mobile shell unavailable');
+      const html = await page.clone().text();
+      const urls = [...html.matchAll(/(?:href|src)="([^"#]+)"/g)]
+        .map((m) => new URL(m[1], self.location.origin))
+        .filter((u) => u.origin === self.location.origin);
+      await cache.addAll(urls.map((u) => u.href));
+      await cache.put('/', page);
+      await self.skipWaiting();
+    })(),
+  );
+});
+self.addEventListener('activate', (e) =>
+  e.waitUntil(
+    (async () => {
+      for (const k of await caches.keys())
+        if (k.startsWith('pixel-mobile-') && k !== shell) await caches.delete(k);
+      await self.clients.claim();
+    })(),
+  ),
+);
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (e.request.mode === 'navigate' && url.pathname === '/') {
+    e.respondWith(fetch(e.request).catch(() => caches.match('/')));
+  } else if (/^\/(assets|icons|fonts)\//.test(url.pathname)) {
+    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request)));
+  }
+});
+self.addEventListener('push', (e) => {
+  const { id, label } = e.data?.json() || {};
+  e.waitUntil(
+    self.registration.showNotification('Pixel Office', {
+      body: navigator.language.toLowerCase().startsWith('ko')
+        ? (label || '세션') + ' · 작업이 완료되었습니다.'
+        : (label || 'Session') + ' finished.',
+      icon: '/icons/icon-192.png',
+      tag: 'session-' + id,
+      data: { id },
+    }),
+  );
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL('/', self.location.origin);
+  if (e.notification.data?.id)
+    url.searchParams.set('transcript', 'usage:' + e.notification.data.id);
+  e.waitUntil(
+    (async () => {
+      const windows = await clients.matchAll({ type: 'window' });
+      if (windows[0]) {
+        const w = await windows[0].navigate(url.href);
+        if (w) return w.focus();
+      }
+      return clients.openWindow(url.href);
+    })(),
+  );
+});

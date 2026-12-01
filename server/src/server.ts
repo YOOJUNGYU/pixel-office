@@ -12,6 +12,7 @@ import type { LanService } from './lan/office.js';
 import type { TranscriptService } from './lan/transcript.js';
 import type { Updater } from './lan/updater.js';
 import type { UsageIndex } from './lan/usage.js';
+import type { MobileOptions } from './mobile/server.js';
 
 /**
  * Pixel Office server: serves the SPA and streams office state over WebSocket.
@@ -45,6 +46,7 @@ export class PixelAgentsServer {
     onWaitingPage?: () => void;
     transcripts?: TranscriptService;
     usage?: UsageIndex;
+    mobile?: MobileOptions;
     relay?: ClientMessageContext['relay'];
     arcade?: ClientMessageContext['arcade'];
   }): Promise<{ port: number }> {
@@ -64,6 +66,7 @@ export class PixelAgentsServer {
       onWaitingPage: options?.onWaitingPage,
       transcripts: options?.transcripts,
       usage: options?.usage,
+      mobile: options?.mobile,
       relay: options?.relay,
       arcade: options?.arcade,
     });

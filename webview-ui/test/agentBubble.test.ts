@@ -6,7 +6,8 @@ import {
   LAN_ACTIVITY_MAX_WIDTH_PX,
   LAN_ACTIVITY_PAD_X_PX,
 } from '../src/constants.js';
-import { agentBubbleLayout } from '../src/lan/agentBubble.js';
+import { setLang } from '../src/i18n.js';
+import { agentBubbleLayout, bubbleTitle } from '../src/lan/agentBubble.js';
 
 const w = (s: string) => Array.from(s).length * 7;
 const m = { text: w, badge: w, chip: w, title: w };
@@ -20,6 +21,18 @@ const parts = {
   wrap: true,
 };
 const inner = LAN_ACTIVITY_MAX_WIDTH_PX - 2 * (LAN_ACTIVITY_PAD_X_PX + CHAT_BORDER_PX);
+
+it('uses a saved Codex name or a session label for an unnamed peer and its shells', () => {
+  setLang('ko');
+  const main = { provider: 'codex', kind: 'main', num: 4 } as const;
+  expect(bubbleTitle(main)).toBe('세션 #4');
+  const child = { ...main, kind: 'shell', num: 0 } as const;
+  expect(bubbleTitle(child, { ...main, title: '저장된 제목' })).toBe('저장된 제목');
+  expect(bubbleTitle(child, main)).toBe('세션 #4');
+  expect(bubbleTitle(child)).toBe('이름 없는 세션');
+  expect(bubbleTitle({ ...main, title: '실제 제목' })).toBe('실제 제목');
+  expect(bubbleTitle({ ...main, hidden: true })).toBe('');
+});
 
 describe('agentBubbleLayout', () => {
   it("no text = the header line alone (other PCs' agents)", () => {

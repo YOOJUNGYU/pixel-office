@@ -32,3 +32,7 @@ The site's source is in [`site/`](site/); a push to `main` republishes it throug
 ## License
 
 [MIT](LICENSE). The original pixel-agents copyright notice is kept.
+
+## Mobile access
+
+Open **Mobile access QR** on the desktop, scan it and enter a device name and the eight-digit code on the phone. Match the six-digit number on both screens and click **Approve** on the desktop to enable usage, transcripts, follow-up prompts and completion alerts. Revoke individual devices from the same menu. Phones paired before desktop approval was introduced must pair again. Set up a private HTTPS origin over NetBird or another mesh VPN. The [setup guide](README.md#모바일-접속) includes the listener settings, pairing steps, and provider requirements.

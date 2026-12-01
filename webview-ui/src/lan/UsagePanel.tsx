@@ -49,7 +49,13 @@ const modelColor = (model: string, i: number): string => {
   return f ? USAGE_MODEL_COLORS[f] : USAGE_SHARE_COLORS[i % USAGE_SHARE_COLORS.length];
 };
 
-export function UsagePanel({ onClose }: { onClose: () => void }) {
+export function UsagePanel({
+  onClose,
+  onPairPhone,
+}: {
+  onClose?: () => void;
+  onPairPhone?: () => void;
+}) {
   useLang();
   const [range, setRange] = useState<UsageRange>(storedRange);
   const [view, setView] = useState<'usage' | 'sessions'>('usage');
@@ -105,7 +111,9 @@ export function UsagePanel({ onClose }: { onClose: () => void }) {
       data-usage-panel
       data-tour="usage-panel"
       className="relative flex flex-col pixel-panel text-text"
-      style={{ width: box.size.w, height: box.size.h }}
+      style={
+        onClose ? { width: box.size.w, height: box.size.h } : { width: '100%', height: '100%' }
+      }
       onWheel={(e) => e.stopPropagation()}
     >
       {/* Two tabs, half the width each, so the panel plainly holds 사용량 and 세션. */}
@@ -128,14 +136,16 @@ export function UsagePanel({ onClose }: { onClose: () => void }) {
             {t(`usage.view.${v}`)}
           </button>
         ))}
-        <button
-          onClick={onClose}
-          title={t('usage.close')}
-          aria-label={t('usage.close')}
-          className="w-32 shrink-0 bg-bg-dark border-0 border-l-2 border-border rounded-none text-text-muted hover:text-text cursor-pointer text-lg leading-none"
-        >
-          ×
-        </button>
+        {onClose && (
+          <button
+            onClick={onClose}
+            title={t('usage.close')}
+            aria-label={t('usage.close')}
+            className="w-32 shrink-0 bg-bg-dark border-0 border-l-2 border-border rounded-none text-text-muted hover:text-text cursor-pointer text-lg leading-none"
+          >
+            ×
+          </button>
+        )}
       </div>
       {view === 'usage' && (
         <div className="flex gap-2 shrink-0 px-12 py-6 border-b-2 border-border" role="tablist">
@@ -159,7 +169,10 @@ export function UsagePanel({ onClose }: { onClose: () => void }) {
       <div className="flex-1 min-h-0 overflow-y-auto pixel-scrollbar">
         <div className="flex flex-col gap-10 p-12">
           {view === 'sessions' ? (
-            <SessionFinder />
+            <>
+              {!onClose && <NowPanel agents={agents} today={now.today} scanning={scanning} />}
+              <SessionFinder />
+            </>
           ) : (
             <>
               <NowPanel agents={agents} today={now.today} scanning={scanning} />
@@ -173,7 +186,19 @@ export function UsagePanel({ onClose }: { onClose: () => void }) {
           )}
         </div>
       </div>
-      <PanelGrips box={box} />
+      {onClose && (
+        <>
+          {onPairPhone && (
+            <button
+              onClick={onPairPhone}
+              className="border-t-2 border-border px-12 py-4 text-left text-xs"
+            >
+              {t('mobile.pairPhone')}
+            </button>
+          )}
+          <PanelGrips box={box} />
+        </>
+      )}
     </div>
   );
 }

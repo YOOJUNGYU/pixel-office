@@ -58,7 +58,7 @@ const changed = () => {
 };
 
 /** Register the service worker and capture the install event (call before rendering). */
-export function initPwa(): void {
+export function initPwa(worker = 'sw.js'): void {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault(); // we show our own popup
     deferred = e as BeforeInstallPromptEvent;
@@ -71,7 +71,7 @@ export function initPwa(): void {
   });
   if ('serviceWorker' in navigator && window.isSecureContext && !import.meta.env.DEV) {
     navigator.serviceWorker
-      .register(`./sw.js?v=${encodeURIComponent(__APP_VERSION__)}`)
+      .register(`./${worker}?v=${encodeURIComponent(__APP_VERSION__)}`)
       .catch((err: unknown) => console.warn('[Webview] service worker:', err));
   }
 }

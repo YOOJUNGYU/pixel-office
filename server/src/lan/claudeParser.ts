@@ -198,6 +198,7 @@ function onUser(s: SessionState, content: unknown, now: number, meta: boolean): 
   if (text.trimStart().startsWith('[Request interrupted')) return setIdle(s, now);
   // new turn
   s.turnEnded = false;
+  s.completedAt = undefined;
   s.permission = false;
   s.textOnlyAt = null;
   s.reason = '';
@@ -277,10 +278,14 @@ export function applyClaudeLine(s: SessionState, line: string, now: number): voi
   }
   const content = rec.message?.content;
   if (rec.type === 'assistant') noteUsage(s, rec.message?.usage);
-  if (rec.type === 'assistant' && Array.isArray(content))
+  if (rec.type === 'assistant' && Array.isArray(content)) {
     onAssistant(s, content, now, rec.message?.stop_reason === 'tool_use');
-  else if (rec.type === 'user') onUser(s, content, now, rec.isMeta === true);
-  else if (rec.type === 'system' && rec.subtype === 'turn_duration') setIdle(s, now);
+    if (rec.message?.stop_reason === 'end_turn') s.completedAt ??= s.lineAt;
+  } else if (rec.type === 'user') onUser(s, content, now, rec.isMeta === true);
+  else if (rec.type === 'system' && rec.subtype === 'turn_duration') {
+    setIdle(s, now);
+    s.completedAt ??= s.lineAt;
+  }
 }
 
 /** Claude's background-shell output file, only in its own shape (absolute, `tasks/<id>.output`):

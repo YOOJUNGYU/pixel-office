@@ -1,5 +1,6 @@
 // An agent's speech bubble: a header (provider badge + act icon | session title | todo +
 // elapsed) over the activity text at the bubble's full width. Pure geometry.
+import type { AgentView } from '../../../core/src/lan.js';
 import {
   ACT_ICON_INLINE_PX,
   CHAT_BORDER_PX,
@@ -14,7 +15,19 @@ import {
   STATUS_CHIP_PAD_X_PX,
   STATUS_PART_GAP_PX,
 } from '../constants.js';
+import { t } from '../i18n.js';
 import { clampRows, wrapLines } from './chat.js';
+
+/** Old peers and unnamed Codex threads can supply a badge but no title. */
+export function bubbleTitle(
+  agent: Pick<AgentView, 'title' | 'provider' | 'kind' | 'hidden' | 'num'>,
+  parent?: Pick<AgentView, 'title' | 'num' | 'hidden'>,
+): string {
+  if (agent.title || agent.provider !== 'codex' || agent.hidden) return agent.title ?? '';
+  if (parent?.title && !parent.hidden) return parent.title;
+  const num = agent.kind === 'main' ? agent.num : parent?.num;
+  return num ? t('bubble.sessionNumber', { n: String(num) }) : t('bubble.unnamedSession');
+}
 
 export interface BubbleParts {
   provider: string;

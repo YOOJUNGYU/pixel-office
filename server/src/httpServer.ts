@@ -36,6 +36,8 @@ import type { Updater } from './lan/updater.js';
 import { APP_VERSION } from './lan/updater.js';
 import type { UsageIndex } from './lan/usage.js';
 import { roomColorsOf, sanitizeLayout } from './layoutPersistence.js';
+import type { MobileOptions } from './mobile/server.js';
+import { mobileServer } from './mobile/server.js';
 
 /** Options for creating the HTTP + WebSocket server. */
 export interface HttpServerOptions {
@@ -67,6 +69,7 @@ export interface HttpServerOptions {
   transcripts?: TranscriptService;
   /** Token usage (local only): the page's usage panel data. */
   usage?: UsageIndex;
+  mobile?: MobileOptions;
   /** `GET /api/health?waiting`: a page showing "server is off" is polling (it reloads by itself). */
   onWaitingPage?: () => void;
   /** Internet public office relay: status for the handshake, admin kick. */
@@ -149,6 +152,7 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
   // The UI is for this PC's browser only. Defence in depth behind the 127.0.0.1
   // bind: anything else gets 403 (/ws closes with WS_CLOSE_FORBIDDEN instead).
   app.addHook('onRequest', async (request, reply) => {
+    reply.header('X-Frame-Options', 'SAMEORIGIN');
     if (request.url.split('?')[0] === '/ws' || isLoopback(request)) return;
     return reply.code(403).send({ error: 'forbidden' });
   });
@@ -407,6 +411,57 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
       }
     });
   });
+
+  const mobile = options.mobile;
+  const phone =
+    mobile && options.staticDir && options.transcripts
+      ? await mobileServer(
+          mobile,
+          options.staticDir,
+          options.transcripts,
+          onUsageMessage,
+          (socket) => {
+            usageRanges.delete(socket);
+            searches.delete(socket);
+          },
+        ).catch((err) => {
+          console.error('[Pixel Office] Could not start the mobile listener:', err);
+          return undefined;
+        })
+      : undefined;
+  if (mobile && phone) {
+    // Device management routes exist only on the loopback desktop listener.
+    app.post<{ Querystring: { reuse?: string } }>('/api/mobile/pairing', async (req, reply) =>
+      reply
+        .header('Cache-Control', 'no-store')
+        .send({ origin: mobile.origin, ...mobile.devices.issue(req.query.reuse === '1') }),
+    );
+    app.get('/api/mobile/devices', async (_, reply) =>
+      reply.header('Cache-Control', 'no-store').send(mobile.devices.list()),
+    );
+    app.post('/api/mobile/devices', async (req, reply) => {
+      const { id, action } = (req.body ?? {}) as Record<string, unknown>;
+      if (typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id)) return reply.code(400).send();
+      if (action === 'revoke') {
+        if (!mobile.devices.revoke(id)) return reply.code(404).send();
+        phone.disconnect(id);
+      } else if (action === 'approve' || action === 'deny') {
+        if (!mobile.devices.decide(id, action === 'approve')) return reply.code(404).send();
+      } else return reply.code(400).send();
+      return { ok: true };
+    });
+    app.post('/api/mobile/revoke', async () => {
+      mobile.devices.clear();
+      phone.disconnect();
+      return { ok: true };
+    });
+    app.addHook('onClose', async () => {
+      phone.disconnect();
+      await phone.app.close();
+    });
+  } else {
+    app.post('/api/mobile/pairing', async (_, reply) => reply.code(503).send({ enabled: false }));
+  }
 
   await app.listen({ host: options.host ?? '127.0.0.1', port: options.port ?? 0 });
   const address = app.server.address();

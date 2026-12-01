@@ -1,0 +1,262 @@
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
+
+import { afterEach, expect, it, vi } from 'vitest';
+import * as webpush from 'web-push';
+import { WebSocket } from 'ws';
+
+import { TranscriptService } from '../src/lan/transcript.js';
+import { MobileDevices, validSubscription } from '../src/mobile/devices.js';
+import { MobilePrompts } from '../src/mobile/prompts.js';
+import { mobileServer } from '../src/mobile/server.js';
+
+vi.mock('web-push', { spy: true });
+
+const dirs: string[] = [];
+const temp = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'po-mobile-'));
+  dirs.push(dir);
+  return dir;
+};
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+it('pairs once with an attempt limit, persists a hashed credential and key, and revokes both access and push', () => {
+  const dir = temp();
+  const devices = new MobileDevices(dir);
+  const first = devices.issue();
+  expect(devices.issue(true)).toEqual(first);
+  const code = first.code;
+  for (let i = 0; i < 8; i++) expect(devices.pair('bad', 'phone')).toBeUndefined();
+  expect(devices.pair(code, 'phone')).toBeUndefined();
+  const fresh = devices.issue().code;
+  const token = devices.pair(fresh, 'phone')!;
+  expect(devices.pair(fresh, 'phone')).toBeUndefined();
+  expect(readFileSync(path.join(dir, 'mobile-devices.json'), 'utf8')).not.toContain(token);
+  const cookie = '__Host-po-device=' + token;
+  expect(devices.identify(cookie)).toBeUndefined();
+  const [request] = devices.list().pending;
+  expect(request.verification).toMatch(/^\d{6}$/);
+  expect(devices.waiting(cookie)).toMatchObject({ verification: request.verification });
+  expect(new MobileDevices(dir).waiting(cookie)).toBeUndefined();
+  expect(devices.decide(request.id, true)).toBe(true);
+  expect(devices.identify(cookie)).toBe(request.id);
+  expect(devices.decide(request.id, true)).toBe(false);
+  expect(devices.list().approved).toMatchObject([{ label: 'phone' }]);
+  const restarted = new MobileDevices(dir);
+  expect(restarted.publicKey).toEqual(devices.publicKey);
+  expect(restarted.identify(cookie)).toEqual(devices.identify(cookie));
+  restarted.clear();
+  expect(restarted.identify(cookie)).toBeUndefined();
+});
+
+it('rejects expired and denied requests and revokes previously paired legacy credentials', async () => {
+  vi.useFakeTimers();
+  const dir = temp();
+  const devices = new MobileDevices(dir);
+  const token = devices.pair(devices.issue().code, 'phone');
+  const cookie = '__Host-po-device=' + token;
+  const id = devices.list().pending[0].id;
+  vi.advanceTimersByTime(300_000);
+  expect(devices.decide(id, true)).toBe(false);
+  expect(devices.waiting(cookie)).toBeUndefined();
+  expect(devices.identify(cookie)).toBeUndefined();
+  const denied = '__Host-po-device=' + devices.pair(devices.issue().code, 'tablet');
+  const next = devices.list().pending[0].id;
+  expect(devices.decide(next, false)).toBe(true);
+  expect(devices.decide(next, true)).toBe(false);
+  expect(devices.identify(denied)).toBeUndefined();
+  const file = path.join(dir, 'mobile-devices.json');
+  const { vapid } = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(
+    file,
+    JSON.stringify({ vapid, devices: { [id]: { subscription: { endpoint: 'legacy' } } } }),
+  );
+  const upgraded = new MobileDevices(dir);
+  expect(upgraded.identify(cookie)).toBeUndefined();
+  expect(upgraded.list().approved).toEqual([]);
+  expect(upgraded.publicKey).toBe(vapid.publicKey);
+  const send = vi.mocked(webpush.sendNotification);
+  await upgraded.done('test', 'test', 'https://office.example.org');
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('delivers encrypted completion payloads only to subscribed phones and expires a gone endpoint', async () => {
+  const devices = new MobileDevices(temp());
+  const token = devices.pair(devices.issue().code, 'phone');
+  devices.decide(devices.list().pending[0].id, true);
+  const id = devices.identify('__Host-po-device=' + token)!;
+  const key = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({
+    format: 'jwk',
+  });
+  const p256dh = Buffer.concat([
+    Buffer.from([4]),
+    Buffer.from(key.x!, 'base64url'),
+    Buffer.from(key.y!, 'base64url'),
+  ]).toString('base64url');
+  const sub = {
+    endpoint: 'https://web.push.apple.com/test',
+    keys: { auth: Buffer.alloc(16).toString('base64url'), p256dh },
+  };
+  expect(validSubscription(sub)).toBe(true);
+  expect(validSubscription({ ...sub, endpoint: 'https://127.0.0.1/internal' })).toBe(false);
+  devices.subscribe(id, sub);
+  const send = vi.mocked(webpush.sendNotification).mockRejectedValue({ statusCode: 410 });
+  await devices.done('test', 'Claude #1', 'https://office.example.org');
+  expect(send).toHaveBeenCalledWith(
+    sub,
+    JSON.stringify({ id: 'test', label: 'Claude #1' }),
+    expect.objectContaining({ vapidDetails: expect.anything() }),
+  );
+  expect(devices.subscribed(id)).toBe(false);
+});
+
+// Use a test CLI in a private PATH. No real conversation or model invocation is involved.
+it.skipIf(process.platform === 'win32')(
+  'passes a multiline prompt as one literal argument, and coalesces retries',
+  async () => {
+    const dir = temp();
+    const call = path.join(dir, 'calls');
+    writeFileSync(
+      path.join(dir, 'codex'),
+      '#!' +
+        process.execPath +
+        '\nrequire("node:fs").appendFileSync(process.env.PO_TEST_CALL, JSON.stringify(process.argv.slice(2))+"\\n");',
+      { mode: 0o700 },
+    );
+    vi.stubEnv('PO_TEST_CALL', call);
+    vi.stubEnv('PATH', dir + path.delimiter + process.env.PATH);
+    const id = randomUUID();
+    const prompts = new MobilePrompts((key) =>
+      key === 'usage:' + id
+        ? { kind: 'main', provider: 'codex', file: 'test', title: '', folder: '', num: 1 }
+        : undefined,
+    );
+    expect(prompts.mode('missing')).toBe('read');
+    const text = '-v\n두 번째 줄 $HOME "글"';
+    const request = randomUUID();
+    const send = () => prompts.send('paired', request, 'usage:' + id, text);
+    expect(await Promise.all([send(), send()])).toEqual(['queued', 'queued']);
+    expect(JSON.parse(readFileSync(call, 'utf8'))).toEqual([
+      'queue',
+      '--thread',
+      id,
+      '--resume',
+      '--message=' + text,
+    ]);
+    await expect(prompts.send('paired', request, 'usage:' + id, 'different')).rejects.toThrow(
+      'conflict',
+    );
+  },
+);
+
+it('serves a separate phone shell, authenticates reads, restricts origin and routes, and closes revoked sockets', async () => {
+  const dir = temp();
+  writeFileSync(path.join(dir, 'mobile.html'), '<title>phone</title>');
+  const devices = new MobileDevices(dir);
+  const origin = 'https://phone.example.org';
+  const headers = { host: 'phone.example.org', origin };
+  const transcripts = new TranscriptService({ transcriptOf: () => undefined });
+  const { app, disconnect } = await mobileServer(
+    {
+      origin,
+      port: 0,
+      devices,
+      prompts: new MobilePrompts(() => undefined),
+      snapshot: () => ({ type: 'officeSnapshot' }),
+    },
+    dir,
+    transcripts,
+    () => false,
+    () => {},
+  );
+  try {
+    expect((await app.inject({ url: '/', headers })).body).toContain('phone');
+    expect((await app.inject({ url: '/api/device', headers })).statusCode).toBe(401);
+    expect(
+      (await app.inject({ url: '/api/device', headers: { ...headers, host: 'other.example.org' } }))
+        .statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/pair',
+          headers: { ...headers, origin: 'https://other.example.org' },
+          payload: { code: devices.issue().code, label: 'My phone' },
+        })
+      ).statusCode,
+    ).toBe(403);
+    const pair = await app.inject({
+      method: 'POST',
+      url: '/api/pair',
+      headers,
+      payload: { code: devices.issue().code, label: 'My phone' },
+    });
+    expect(pair.statusCode).toBe(202);
+    expect(pair.headers['set-cookie']).toContain('HttpOnly; Secure; SameSite=Strict');
+    const auth = { ...headers, cookie: String(pair.headers['set-cookie']).split(';')[0] };
+    const [request] = devices.list().pending;
+    const status = await app.inject({ url: '/api/device', headers: auth });
+    expect(status.statusCode).toBe(202);
+    expect(status.json()).toEqual({ status: 'pending', verification: request.verification });
+    for (const url of ['/api/prompt', '/api/push']) {
+      expect(
+        (await app.inject({ method: 'POST', url, headers: auth, payload: {} })).statusCode,
+      ).toBe(401);
+    }
+    expect((await app.inject({ url: '/api/prompt?id=test', headers: auth })).statusCode).toBe(401);
+    const addr = app.server.address();
+    if (!addr || typeof addr === 'string') throw new Error('port');
+    const wsUrl = 'ws://127.0.0.1:' + addr.port + '/ws/mobile';
+    const pendingSocket = new WebSocket(wsUrl, { headers: auth });
+    await expect(
+      new Promise<void>((resolve, reject) =>
+        pendingSocket.once('open', resolve).once('error', reject),
+      ),
+    ).rejects.toThrow('401');
+    devices.decide(request.id, true);
+    expect((await app.inject({ url: '/api/device', headers: auth })).json().pushKey).toBe(
+      devices.publicKey,
+    );
+    for (const url of ['/ws', '/api/quit', '/api/mobile/pairing', '/api/mobile/devices']) {
+      expect((await app.inject({ method: 'POST', url, headers: auth })).statusCode).toBe(404);
+    }
+    const denied = new WebSocket(wsUrl, { headers });
+    await expect(
+      new Promise<void>((resolve, reject) => denied.once('open', resolve).once('error', reject)),
+    ).rejects.toThrow('401');
+    const ws = new WebSocket(wsUrl, { headers: auth });
+    const first = await new Promise<string>((resolve, reject) =>
+      ws.once('message', (m) => resolve(m.toString())).once('error', reject),
+    );
+    expect(JSON.parse(first).type).toBe('officeAccess');
+    const closed = new Promise<void>((resolve) => ws.once('close', () => resolve()));
+    const otherCookie = '__Host-po-device=' + devices.pair(devices.issue().code, 'other');
+    devices.decide(devices.list().pending[0].id, true);
+    const other = new WebSocket(wsUrl, { headers: { ...headers, cookie: otherCookie } });
+    await new Promise<void>((resolve, reject) =>
+      other.once('message', () => resolve()).once('error', reject),
+    );
+    devices.revoke(request.id);
+    disconnect(request.id);
+    await closed;
+    expect(other.readyState).toBe(WebSocket.OPEN);
+    expect(
+      (await app.inject({ url: '/api/device', headers: { ...headers, cookie: otherCookie } }))
+        .statusCode,
+    ).toBe(200);
+    other.close();
+    expect((await app.inject({ url: '/api/device', headers: auth })).statusCode).toBe(401);
+  } finally {
+    disconnect();
+    transcripts.stop();
+    await app.close();
+  }
+});

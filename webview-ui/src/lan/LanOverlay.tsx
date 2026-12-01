@@ -55,7 +55,7 @@ import { BUBBLE_PERMISSION_SPRITE } from '../office/sprites/spriteData.js';
 import { type Character, CharacterState } from '../office/types.js';
 import { ActIcon } from './ActIcon.js';
 import { actIcon, type IconId } from './actIcons.js';
-import { agentBubbleLayout } from './agentBubble.js';
+import { agentBubbleLayout, bubbleTitle } from './agentBubble.js';
 import { badgeColors } from './badgeColors.js';
 import { bubbleScale, stackBubbles } from './chat.js';
 import {
@@ -131,11 +131,13 @@ function TokenChip({ u }: { u: AgentUsage }) {
  *  agents only) | task count + elapsed. `full` (hover bubble): the title wraps instead of …. */
 function BubbleHeader({
   a,
+  title,
   icon,
   elapsed,
   full = false,
 }: {
   a: OfficeAgent;
+  title: string;
   icon?: IconId;
   elapsed: string;
   full?: boolean;
@@ -154,10 +156,10 @@ function BubbleHeader({
       </span>
       {icon && <ActIcon icon={icon} size={ACT_ICON_INLINE_PX} color={langColor(a)} />}
       <span
-        data-title={a.title ?? ''}
+        data-title={title}
         className={`min-w-0 flex-1 text-center text-2xs opacity-80 ${full ? 'whitespace-normal break-words' : 'overflow-hidden text-ellipsis whitespace-nowrap'}`}
       >
-        {a.title}
+        {title}
       </span>
       {a.todo && <TodoChip a={a} />}
       {elapsed && (
@@ -322,6 +324,8 @@ export function LanOverlay({
 
   const nodes = [];
   const byKey = new Map(lan.all().map((a) => [a.key, a] as const));
+  const titleOf = (a: OfficeAgent) =>
+    bubbleTitle(a, a.parentKey ? byKey.get(a.parentKey) : undefined);
   // Project every tag first, then stack the ones that collide (side-by-side characters).
   const tags: Array<{ a: OfficeAgent; ch: Character; text: string }> = [];
   const boxes: TagBox[] = [];
@@ -535,7 +539,7 @@ export function LanOverlay({
         {
           provider: badgeLabel(a).text,
           icon: !!icon,
-          title: a.title ?? '',
+          title: titleOf(a),
           todo: todoText(a),
           elapsed,
           text,
@@ -642,7 +646,7 @@ export function LanOverlay({
               zIndex: LAN_TAG_Z_INDEX,
             }}
           >
-            <BubbleHeader a={l.a} icon={l.inline} elapsed={l.elapsed} />
+            <BubbleHeader a={l.a} title={titleOf(l.a)} icon={l.inline} elapsed={l.elapsed} />
             {!l.text ? null : l.rows ? (
               <span
                 className="min-w-0 flex flex-col"
@@ -773,6 +777,7 @@ export function LanOverlay({
       >
         <BubbleHeader
           a={hovered}
+          title={titleOf(hovered)}
           icon={hovered.permission ? undefined : (actIcon(hovered) ?? undefined)}
           elapsed={elapsedText(hovered.ageSec)}
           full

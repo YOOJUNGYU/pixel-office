@@ -18,7 +18,6 @@ import {
   CHILD_ENDED_HIDE_MS,
   CHILD_IDLE_TTL_MS,
   CODEX_ENDED_TTL_MS,
-  CODEX_INDEX_MAX_BYTES,
   CODEX_META_MAX_BYTES,
   DISCOVER_INTERVAL_MS,
   HEAT_BURN_HOLD_MS,
@@ -192,6 +191,9 @@ function ttl(s: SessionState): number {
 // ponytail: 폴링 기반, WSL 9P 위 수천 파일에서 느리면 루트별 간격 조정
 export class Scanner {
   private files = new Map<string, Tracked>();
+  onTurnDone?: (id: string, label: string) => void;
+  private readonly observedSince: number;
+  private readonly notifiedAt = new Map<string, number>();
   /** Per file: the burn tier shown and when the rate last reached it (HEAT_BURN_HOLD_MS). */
   private burnHold = new Map<string, { burn: AgentHeat['burn']; at: number }>();
   private timers: NodeJS.Timeout[] = [];
@@ -220,6 +222,7 @@ export class Scanner {
     private now: () => number = Date.now,
     private readonly pids: CheckPids = checkPids,
   ) {
+    this.observedSince = now();
     if (typeof rootsSource !== 'function') this.roots = rootsSource;
   }
 
@@ -362,7 +365,7 @@ export class Scanner {
     }
   }
 
-  /** Codex thread names: re-read (its last CODEX_INDEX_MAX_BYTES) only when it changed. */
+  /** Stream the index on change: an old thread can resume without rewriting its name. */
   private async refreshCodexIndex(): Promise<void> {
     const seen = new Set<string>();
     for (const root of this.roots.codex) {
@@ -370,23 +373,28 @@ export class Scanner {
       seen.add(file);
       try {
         const st = await stat(file);
-        const key = `${st.mtimeMs.toString()}:${st.size.toString()}`;
+        const key = [st.ino, st.ctimeMs, st.mtimeMs, st.size].join(':');
         if (this.codexIndex.get(file)?.key === key) continue;
-        const fh = await open(file, 'r');
-        let text: string;
-        try {
-          text = (
-            await readRange(fh, Math.max(0, st.size - CODEX_INDEX_MAX_BYTES), st.size)
-          ).toString('utf8');
-        } finally {
-          await fh.close();
-        }
-        this.codexIndex.set(file, { key, names: parseCodexIndex(text) });
+        const names = new Map<string, string>();
+        const lines = readline.createInterface({
+          input: createReadStream(file, { encoding: 'utf8' }),
+          crlfDelay: Infinity,
+        });
+        for await (const line of lines) parseCodexIndex(line, names);
+        this.codexIndex.set(file, { key, names });
       } catch {
         this.codexIndex.delete(file); // no index (older Codex) / unreadable
       }
     }
     for (const f of this.codexIndex.keys()) if (!seen.has(f)) this.codexIndex.delete(f);
+  }
+
+  private codexName(id: string): string {
+    for (const index of this.codexIndex.values()) {
+      const name = index.names.get(id);
+      if (name) return name;
+    }
+    return '';
   }
 
   /** This PC's main session `id`: title + folder for its notifications. LOCAL ONLY —
@@ -395,10 +403,8 @@ export class Scanner {
     for (const { s } of this.files.values()) {
       if (s.id !== id || s.kind !== 'main') continue;
       const l = s.local;
-      let named = l.customTitle || l.aiTitle;
-      if (s.provider === 'codex') {
-        for (const idx of this.codexIndex.values()) named ||= idx.names.get(id) ?? '';
-      }
+      const named =
+        l.customTitle || l.aiTitle || (s.provider === 'codex' ? this.codexName(id) : '');
       // namedOnly (peers): a set or generated name only, never the prompt it falls back to.
       return { title: named || (namedOnly ? '' : l.prompt), folder: folderOf(l.cwd) };
     }
@@ -524,7 +530,10 @@ export class Scanner {
   private titleOf(s: SessionState, sessionOnly = false): string {
     const own = s.kind === 'main' ? '' : sessionOnly ? '' : s.local.prompt;
     const session = s.kind === 'main' ? s.id : (s.parentId ?? '');
-    const raw = own || (this.info(session, sessionOnly)?.title ?? '');
+    const raw =
+      own ||
+      (this.info(session, sessionOnly)?.title ??
+        (s.provider === 'codex' ? this.codexName(session) : ''));
     const cps = Array.from(raw);
     return cps.length > VIEW_TITLE_MAX ? `${cps.slice(0, VIEW_TITLE_MAX - 1).join('')}…` : raw;
   }
@@ -693,7 +702,24 @@ export class Scanner {
         continue;
       }
       if (line.trim()) {
+        const previous = t.s.completedAt;
         t.apply(t.s, line, now);
+        const finished = t.s.completedAt;
+        if (
+          this.onTurnDone &&
+          this.primed &&
+          t.s.kind === 'main' &&
+          finished !== undefined &&
+          finished !== previous &&
+          finished >= this.observedSince &&
+          finished > (this.notifiedAt.get(t.s.id) ?? 0)
+        ) {
+          this.notifiedAt.set(t.s.id, finished);
+          this.onTurnDone(
+            t.s.id,
+            (t.s.provider === 'codex' ? 'Codex #' : 'Claude #') + t.s.num.toString(),
+          );
+        }
         noteAct(t.s);
       }
     }

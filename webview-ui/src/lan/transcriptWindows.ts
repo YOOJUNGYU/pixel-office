@@ -29,6 +29,11 @@ export function openPopout(id: string, find?: string): void {
   const url = `${window.location.pathname}?${PARAM}=${encodeURIComponent(id)}${
     find ? `&${FIND_PARAM}=${encodeURIComponent(find)}` : ''
   }`;
+  if (document.documentElement.dataset.mobile === 'true') {
+    window.history.pushState({ detail: true }, '', url);
+    window.dispatchEvent(new Event('popstate'));
+    return;
+  }
   const name = `po-transcript-${id.replace(/[^\w-]/g, '_')}`;
   const w = window.open(
     url,

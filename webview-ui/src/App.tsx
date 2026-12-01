@@ -50,6 +50,7 @@ import { RoomsPanel } from './lan/RoomsPanel.js';
 import { openPopout, usePopoutIds } from './lan/transcriptWindows.js';
 import { UpdateBanner } from './lan/UpdateBanner.js';
 import { UsagePanel } from './lan/UsagePanel.js';
+import { PairPhone } from './mobile/PairPhone.js';
 import { OfficeCanvas } from './office/components/OfficeCanvas.js';
 import { EditorState } from './office/editor/editorState.js';
 import { EditorToolbar } from './office/editor/EditorToolbar.js';
@@ -142,7 +143,7 @@ function App() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   // The panel under the top-left buttons: 📊 usage, 🚪 rooms or the ? manual, one at a time.
-  type TopPanel = 'usage' | 'rooms' | 'manual';
+  type TopPanel = 'usage' | 'qr' | 'rooms' | 'manual';
   const [topPanel, setTopPanel] = useState<TopPanel | null>(null);
   const isUsageOpen = topPanel === 'usage';
   const isRoomsOpen = topPanel === 'rooms';
@@ -515,6 +516,7 @@ function App() {
 
   const settingsOpen = touring ? scene?.settings === true : isSettingsOpen;
   const usageOpen = touring ? scene?.usage === true : isUsageOpen;
+  const qrOpen = !touring && topPanel === 'qr';
   const roomsOpen = touring ? scene?.rooms === true : isRoomsOpen;
   const manualOpen = touring ? scene?.manual === true : isManualOpen;
   const profileOpen = touring ? scene?.profile === true : isProfileOpen;
@@ -681,6 +683,10 @@ function App() {
               onToggleSettings={() => setIsSettingsOpen((v) => !v)}
               onToggleUsage={officeReadOnly || isMobile ? null : () => togglePanel('usage')}
               isUsageOpen={usageOpen}
+              onToggleQr={
+                officeReadOnly || isMobile || editor.isEditMode ? null : () => togglePanel('qr')
+              }
+              isQrOpen={qrOpen}
               onToggleRooms={
                 officeReadOnly || isMobile || !offices ? null : () => togglePanel('rooms')
               }
@@ -747,7 +753,9 @@ function App() {
                 })()}
               </>
             ) : usageOpen && !officeReadOnly && !isMobile ? (
-              <UsagePanel onClose={() => setTopPanel(null)} />
+              <UsagePanel onClose={() => setTopPanel(null)} onPairPhone={() => setTopPanel('qr')} />
+            ) : qrOpen && !officeReadOnly && !isMobile ? (
+              <PairPhone onClose={() => setTopPanel(null)} />
             ) : roomsOpen && offices && !officeReadOnly && !isMobile ? (
               <RoomsPanel
                 state={offices}

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-
 /**
  * Standalone CLI entry point.
  *
@@ -7,7 +6,6 @@
  * (PNGs -> SpriteData) on startup and caches them in memory. Each connecting
  * WebSocket client receives the full state on webviewReady.
  */
-
 import * as os from 'os';
 import * as path from 'path';
 
@@ -40,6 +38,7 @@ import { openOffice } from './lan/appWindow.js';
 import { arcadeClient } from './lan/arcade.js';
 import { applyInstallerChoice, getAutostart, setAutostart } from './lan/autostart.js';
 import { Notifier } from './lan/notify.js';
+import { buildOffice } from './lan/office.js';
 import { checkExisting, LanService } from './lan/office.js';
 import { PeerNet } from './lan/peerNet.js';
 import { KnownPeers, loadProfile } from './lan/profile.js';
@@ -58,6 +57,9 @@ import {
   writeReopenMarker,
 } from './lan/updater.js';
 import { UsageIndex, usageTranscriptSource } from './lan/usage.js';
+import { launchMobileClaude, runChannel } from './mobile/claudeChannel.js';
+import { MobileDevices } from './mobile/devices.js';
+import { MobilePrompts } from './mobile/prompts.js';
 import { PixelAgentsServer } from './server.js';
 
 // ── Argument parsing ──────────────────────────────────────────
@@ -135,6 +137,8 @@ Options:
  * updated version in ~/.pixel-office/app (bootUpdated), which runs main(false).
  */
 export async function main(boot = true): Promise<void> {
+  if (process.argv[2] === 'mobile-channel') return runChannel(process.argv[3]);
+  if (process.argv[2] === 'mobile-claude') return launchMobileClaude(process.argv.slice(3));
   trustSystemCa(); // before any HTTPS (relay, updater); also for a booted bundle
   let args: CliArgs;
   try {
@@ -204,8 +208,32 @@ export async function main(boot = true): Promise<void> {
     console.error('[Pixel Office] first discover failed:', err),
   );
   setInterval(usageScan, USAGE_RESCAN_MS).unref();
-  const transcripts = new TranscriptService(usageTranscriptSource(scanner, usage));
+  const sources = usageTranscriptSource(scanner, usage);
+  const transcripts = new TranscriptService(sources);
   const lan = new LanService(loadProfile(), scanner);
+  const origin = process.env.PIXEL_OFFICE_MOBILE_ORIGIN?.replace(/\/$/, '');
+  const mobile = origin
+    ? {
+        origin,
+        port: Number(process.env.PIXEL_OFFICE_MOBILE_PORT ?? 47802),
+        host: process.env.PIXEL_OFFICE_MOBILE_HOST,
+        cert: process.env.PIXEL_OFFICE_MOBILE_CERT,
+        key: process.env.PIXEL_OFFICE_MOBILE_KEY,
+        devices: new MobileDevices(path.join(os.homedir(), LAYOUT_FILE_DIR)),
+        prompts: new MobilePrompts((id) => sources.transcriptOf(id)),
+        snapshot: () => ({
+          type: 'officeSnapshot',
+          selfPeerId: lan.self().id,
+          agents: buildOffice(lan.self(), scanner.views(), []),
+        }),
+      }
+    : undefined;
+  if (mobile)
+    scanner.onTurnDone = (id, label) => {
+      void mobile.devices
+        .done(id, label, mobile.origin)
+        .catch((err) => console.error('[Pixel Office] mobile notification:', err));
+    };
   const pins = new KnownPeers();
   const udpPort = Number(process.env[UDP_PORT_ENV]) || LAN_UDP_PORT;
   const udpTargets = process.env[UDP_TARGETS_ENV]?.split(',').filter(Boolean);
@@ -363,6 +391,7 @@ export async function main(boot = true): Promise<void> {
       updater,
       autostart: { get: () => getAutostart(), set: (on) => setAutostart(on) },
       transcripts,
+      mobile,
       usage,
       arcade,
       relay: relay

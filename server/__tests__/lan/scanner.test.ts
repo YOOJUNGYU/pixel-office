@@ -56,6 +56,36 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('Scanner', () => {
+  it('reports a quick main turn even between polls, once for both Claude completion markers', async () => {
+    const file = join(proj, 'phone.jsonl');
+    const done =
+      JSON.stringify({
+        type: 'system',
+        subtype: 'turn_duration',
+        timestamp: new Date(t).toISOString(),
+      }) + '\n';
+    writeFileSync(file, done);
+    const notified: string[] = [];
+    scanner.onTurnDone = (id) => notified.push(id);
+    await scanner.discover();
+    expect(notified).toEqual([]);
+    t += 100;
+    appendFileSync(
+      file,
+      JSON.stringify({ type: 'user', message: { content: 'next' } }) +
+        '\n' +
+        JSON.stringify({
+          type: 'assistant',
+          message: { stop_reason: 'end_turn', content: [{ type: 'text', text: 'ready' }] },
+        }) +
+        '\n' +
+        done,
+    );
+    await scanner.poll();
+    await scanner.poll();
+    expect(notified).toEqual(['phone']);
+  });
+
   it('ignores files older than TTL, numbers fresh ones from 1', async () => {
     writeFileSync(join(proj, 'old.jsonl'), edit('a.ts'));
     ago(join(proj, 'old.jsonl'), 40 * 60_000);
@@ -212,8 +242,14 @@ describe('Scanner', () => {
     expect(scanner.views().find((v) => v.id === 'cx')?.title).toBe('CODEX prompt');
     // the index appears / is renamed (appended): re-read on change, last line wins
     const idx = join(dir, 'session_index.jsonl');
-    writeFileSync(idx, line({ id: 'cx', thread_name: 'Old name' }));
+    // Resuming an old thread does not move its name to the tail of the index.
+    writeFileSync(
+      idx,
+      line({ id: 'cx', thread_name: 'Old name' }) +
+        line({ id: 'other', thread_name: 'Another session' }).repeat(7000),
+    );
     await scanner.discover();
+    expect(scanner.views(true).find((v) => v.id === 'cx')?.title).toBe('Old name');
     appendFileSync(idx, line({ id: 'cx', thread_name: 'CODEX thread' }));
     ago(idx, -5_000); // a different mtime, as a real append gives
     await scanner.discover();

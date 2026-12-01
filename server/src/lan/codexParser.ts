@@ -182,6 +182,7 @@ function setReason(s: SessionState, text: string): void {
 
 function newTurn(s: SessionState): void {
   s.turnEnded = false;
+  s.completedAt = undefined;
   s.permission = false;
   s.textOnlyAt = null;
   s.reason = '';
@@ -198,8 +199,10 @@ function onEvent(s: SessionState, p: Obj, now: number): void {
       s.local.context = { used: Math.floor(used), window: Math.floor(window) };
     return;
   }
-  if (p.type === 'task_complete' || p.type === 'turn_aborted') setIdle(s, now);
-  else if (p.type === 'task_started') {
+  if (p.type === 'task_complete' || p.type === 'turn_aborted') {
+    setIdle(s, now);
+    if (p.type === 'task_complete') s.completedAt ??= s.lineAt;
+  } else if (p.type === 'task_started') {
     newTurn(s);
     setThinking(s, now); // thinking until the first tool shows up
   } else if (p.type === 'item_completed') {

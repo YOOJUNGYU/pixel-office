@@ -54,6 +54,8 @@ export interface SessionState {
   pendingTool: { name: string; since: number; exempt: boolean } | null;
   textOnlyAt: number | null;
   turnEnded: boolean;
+  /** Provider-confirmed completion of the current turn (never an idle timeout or cancellation). */
+  completedAt?: number;
   /** Subagent: talking with its parent until then (ms epoch); 0 = not talking. */
   talkUntil: number;
   /** Claude main: SendMessage sent to this agent id at `at`, not yet matched to a tracked subagent. */

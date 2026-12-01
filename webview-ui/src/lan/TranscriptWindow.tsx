@@ -11,15 +11,26 @@ import { useAnnounce } from './transcriptWindows.js';
 import { useTranscripts } from './useTranscript.js';
 
 /** A popout window's whole page: one transcript filling it (its own /ws/transcript socket). */
-export function TranscriptWindow({ id, find }: { id: string; find?: string }) {
+export function TranscriptWindow({
+  id,
+  find,
+  onBack,
+}: {
+  id: string;
+  find?: string;
+  onBack?: () => void;
+}) {
   useLang();
   useThemePref(); // follows the office window's theme (storage event in theme.ts)
   const tr = useTranscripts();
-  const { open, loadEarlier } = tr;
+  const { open, close, loadEarlier } = tr;
   const [agent, setAgent] = useState<OfficeAgent | undefined>();
   useAnnounce(id);
 
-  useEffect(() => open(id), [open, id]);
+  useEffect(() => {
+    open(id);
+    return () => close(id);
+  }, [open, close, id]);
   useEffect(
     () =>
       transport.onMessage((msg) => {
@@ -40,13 +51,13 @@ export function TranscriptWindow({ id, find }: { id: string; find?: string }) {
 
   if (!state) return null;
   return (
-    <div className="fixed inset-0 bg-bg">
+    <div className={onBack ? 'h-full min-h-0 bg-bg' : 'fixed inset-0 bg-bg'}>
       <TranscriptPanel
         state={state}
         status={transcriptStatus(agent)}
         activity={agent ? activityText(agent) : ''}
         agent={agent}
-        onClose={() => window.close()}
+        onClose={onBack ?? (() => window.close())}
         onLoadEarlier={() => loadEarlier(id)}
         find={find}
       />

@@ -12,6 +12,8 @@ interface MenuButtonsProps {
   /** null hides the usage button (read-only viewers, mobile). */
   onToggleUsage: (() => void) | null;
   isUsageOpen: boolean;
+  onToggleQr: (() => void) | null;
+  isQrOpen: boolean;
   /** Other PCs' agents' speech bubbles shown (default) or hidden; null hides the button. */
   othersBubbles: boolean;
   onToggleOthersBubbles: (() => void) | null;
@@ -32,6 +34,8 @@ export function MenuButtons({
   onToggleSettings,
   onToggleUsage,
   isUsageOpen,
+  isQrOpen,
+  onToggleQr,
   onToggleRooms,
   isRoomsOpen,
   othersBubbles,
@@ -112,6 +116,33 @@ export function MenuButtons({
             <rect x="7.5" y="4" width="3" height="11" />
             <rect x="13" y="7" width="3" height="8" />
             <rect x="1" y="15" width="16" height="2" />
+          </svg>
+        </Button>
+      )}
+      {onToggleQr && (
+        <Button
+          size="icon_lg"
+          variant={isQrOpen ? 'active' : 'default'}
+          onClick={onToggleQr}
+          aria-expanded={isQrOpen}
+          aria-controls="mobile-qr-panel"
+          className={BTN_CLASS}
+          aria-label={t('mobile.qr')}
+          data-tip={t('mobile.qr')}
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 18 18"
+            aria-hidden
+            fill="currentColor"
+            shapeRendering="crispEdges"
+          >
+            <path
+              fillRule="evenodd"
+              d="M0 0h8v8H0z M2 2v4h4V2z M10 0h8v8h-8z M12 2v4h4V2z M0 10h8v8H0z M2 12v4h4v-4z"
+            />
+            <path d="M3 3h2v2H3z M13 3h2v2h-2z M3 13h2v2H3z M10 10h4v2h-2v3h-2z M16 10h2v4h-2z M13 14h2v2h3v2h-5z" />
           </svg>
         </Button>
       )}
