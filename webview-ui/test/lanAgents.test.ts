@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import { buildFurnitureCatalog } from '../../core/src/assets/build.ts';
 import { decodeAllFurniture } from '../../core/src/assets/loader.ts';
@@ -184,6 +184,37 @@ test("a child in the parent's room sits at the free seat closest to the parent",
     [lan.idFor('p1:s1'), lan.idFor('p1:s2')].map((id) => os.characters.get(id!)!.seatId),
     seats,
   );
+});
+
+test('a new child never keeps its spawn seat while its siblings pick theirs', () => {
+  // addAgent seats every new character at a random seat first; when that spawn seat of the
+  // second child was right beside the parent, the first child had to skip it (CI flake).
+  const { os, lan } = setup();
+  const coding = [...os.seats.entries()].filter(
+    ([u]) => os.seatZone(u) === '코딩실' && os.agentMaySit(u),
+  );
+  const dist = (a: { seatCol: number; seatRow: number }, b: typeof a) =>
+    Math.abs(a.seatCol - b.seatCol) + Math.abs(a.seatRow - b.seatRow);
+  // A parent seat with only two seats within 4 tiles.
+  const [parentSeat, p] = coding.find(
+    ([, s]) => coding.filter(([, t]) => t !== s && dist(s, t) <= 4).length === 2,
+  )!;
+  const [near] = coding
+    .filter(([u]) => u !== parentSeat)
+    .sort((a, b) => dist(a[1], p) - dist(b[1], p))[0];
+  const other = [...os.seats.keys()].filter((u) => os.seatZone(u) !== '코딩실');
+  // Spawn seats: parent and s1 elsewhere, s2 beside the parent's seat; then the parent's seat.
+  const picks = [other[0], other[1], near, parentSeat];
+  const find = vi
+    .spyOn(os as unknown as { findFreeSeat: () => string | null }, 'findFreeSeat')
+    .mockImplementation(() => picks.shift() ?? null);
+  lan.apply([agent('a', 'coding'), child('s1', 'a', 'coding'), child('s2', 'a', 'coding')]);
+  find.mockRestore();
+  assert.equal(os.characters.get(lan.idFor('p1:a')!)!.seatId, parentSeat);
+  for (const key of ['p1:s1', 'p1:s2']) {
+    const c = os.characters.get(lan.idFor(key)!)!;
+    assert.ok(dist(os.seats.get(c.seatId!)!, p) <= 4, key);
+  }
 });
 
 test('a full room: the child stands beside the parent, and sits once a seat frees up', () => {

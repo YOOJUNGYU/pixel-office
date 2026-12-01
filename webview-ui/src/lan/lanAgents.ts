@@ -360,6 +360,9 @@ export class LanAgents {
         if (ch) os.characters.delete(id); // merged away mid-despawn: start over
         const depart = this.primed && avatarId !== undefined;
         os.addAgent(id, look.palette, look.hueShift, undefined, depart);
+        // addAgent took a random spawn seat (any room); the placement below seats it for real.
+        // Held until then, it could be the seat a sibling wants next to their parent.
+        os.releaseSeatOf(id);
         if (depart) os.departFrom(id, avatarId);
       } else if (ch.mergeInto !== undefined) {
         os.cancelMerge(id); // homeArea is unset: re-homed below

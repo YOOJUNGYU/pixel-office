@@ -1148,6 +1148,12 @@ export class OfficeState {
     if (ch) ch.mergeInto = undefined;
   }
 
+  /** Frees the seat a character holds (it keeps standing where it is). */
+  releaseSeatOf(id: number): void {
+    const ch = this.characters.get(id);
+    if (ch) this.releaseSeat(ch);
+  }
+
   private releaseSeat(ch: Character): void {
     if (!ch.seatId) return;
     const seat = this.seats.get(ch.seatId);
