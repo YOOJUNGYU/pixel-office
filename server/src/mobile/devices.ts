@@ -141,31 +141,43 @@ export class MobileDevices {
   }
   subscribe(id: string, subscription?: PushSubscription) {
     if (!this.state.devices[id]) return;
-    this.save({
-      ...this.state,
-      devices: { ...this.state.devices, [id]: { ...this.state.devices[id], subscription } },
-    });
+    const devices = { ...this.state.devices };
+    // A re-paired browser may hand back its existing Web Push subscription.
+    if (subscription) {
+      for (const [key, device] of Object.entries(devices))
+        if (key !== id && device.subscription?.endpoint === subscription.endpoint)
+          devices[key] = { ...device, subscription: undefined };
+    }
+    devices[id] = { ...devices[id], subscription };
+    this.save({ ...this.state, devices });
   }
-  async done(id: string, label: string, subject: string) {
+  async notify(kind: 'done' | 'waiting', id: string, label: string, key: string, subject: string) {
+    const eventId = hash(JSON.stringify([kind, id, key]));
+    const payload = JSON.stringify({ id, label, kind, eventId });
+    const endpoints = new Set<string>();
     await Promise.all(
-      Object.entries(this.state.devices).map(async ([device, { subscription }]) => {
-        if (!subscription) return;
-        try {
-          await webpush.sendNotification(subscription, JSON.stringify({ id, label }), {
-            TTL: 3600,
-            timeout: 12000,
-            vapidDetails: { subject, ...this.state.vapid },
-          });
-        } catch (err) {
-          const status = (err as { statusCode?: number }).statusCode;
-          if (
-            (status === 404 || status === 410) &&
-            this.state.devices[device]?.subscription === subscription
-          )
-            this.subscribe(device);
-          else console.warn('[Pixel Office] Mobile push delivery failed', status ?? 'network');
-        }
-      }),
+      Object.entries(this.state.devices)
+        .reverse()
+        .map(async ([device, { subscription }]) => {
+          if (!subscription || endpoints.has(subscription.endpoint)) return;
+          endpoints.add(subscription.endpoint);
+          try {
+            await webpush.sendNotification(subscription, payload, {
+              topic: eventId.slice(0, 32),
+              TTL: 3600,
+              timeout: 12000,
+              vapidDetails: { subject, ...this.state.vapid },
+            });
+          } catch (err) {
+            const status = (err as { statusCode?: number }).statusCode;
+            if (
+              (status === 404 || status === 410) &&
+              this.state.devices[device]?.subscription === subscription
+            )
+              this.subscribe(device);
+            else console.warn('[Pixel Office] Mobile push delivery failed', status ?? 'network');
+          }
+        }),
     );
   }
 }

@@ -35,4 +35,6 @@ The site's source is in [`site/`](site/); a push to `main` republishes it throug
 
 ## Mobile access
 
-Open **Mobile access QR** on the desktop, scan it and enter a device name and the eight-digit code on the phone. Match the six-digit number on both screens and click **Approve** on the desktop to enable usage, transcripts, follow-up prompts and completion alerts. Revoke individual devices from the same menu. Phones paired before desktop approval was introduced must pair again. Set up a private HTTPS origin over NetBird or another mesh VPN. The [setup guide](README.md#모바일-접속) includes the listener settings, pairing steps, and provider requirements.
+Connect your PC and phone to the same NetBird network and open **Mobile access QR** on the desktop. Pixel Office prepares the address and certificate automatically. On first use, trust the PC’s public certificate on the phone, scan the QR code and install the app on your home screen.
+
+Enter the eight-digit pairing code in the app, match the six-digit number on both screens and click **Approve** on the desktop. You can view usage and sessions, send follow-ups to supported sessions and enable alerts when a session finishes or needs your response. [Mobile setup and session alerts](https://yoojungyu.github.io/pixel-office/install-en.html#mobile)

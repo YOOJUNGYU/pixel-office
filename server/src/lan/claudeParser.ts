@@ -33,7 +33,10 @@ interface Block {
 }
 
 interface Turn {
-  tools: Map<string, { name: string; input: Input; target: string; brief: string }>;
+  tools: Map<
+    string,
+    { name: string; input: Input; target: string; brief: string; resolved?: boolean }
+  >;
 }
 /** per-session turn memory (tool_use ids of the current turn) */
 const turns = new WeakMap<SessionState, Turn>();
@@ -131,6 +134,7 @@ function onAssistant(s: SessionState, content: Block[], now: number, more = fals
       s.reason = clip(str(b.text), 200);
     } else if (b?.type === 'tool_use' && typeof b.name === 'string') {
       sawTool = true;
+      if (b.id && turnOf(s).tools.get(b.id)?.resolved) continue;
       const input = b.input && typeof b.input === 'object' ? b.input : {};
       if (b.name === 'KillShell' || b.name === 'TaskStop') {
         s.shells.delete(str(input.shell_id ?? input.task_id));
@@ -143,12 +147,13 @@ function onAssistant(s: SessionState, content: Block[], now: number, more = fals
       const [room, act, target, exempt, brief = target] = describe(b.name, input);
       const clipped = clip(target, 120);
       const briefClipped = clip(brief, 120);
+      if (b.id)
+        turnOf(s).tools.set(b.id, { name: b.name, input, target: clipped, brief: briefClipped });
+      if (s.act === 'ask' && s.permission && act !== 'ask') continue;
       setActivity(s, room, act, clipped, now, briefClipped);
       if (room === 'server') s.zone = shellZone(str(input.command));
       if (b.name === 'AskUserQuestion' || b.name === 'ExitPlanMode') s.permission = true;
-      s.pendingTool = { name: b.name, since: now, exempt };
-      if (b.id)
-        turnOf(s).tools.set(b.id, { name: b.name, input, target: clipped, brief: briefClipped });
+      s.pendingTool = { id: b.id, at: s.lineAt, name: b.name, since: now, exempt };
     }
   }
   // A text the model follows with a tool (`stop_reason: 'tool_use'`; Claude Desktop writes no
@@ -169,12 +174,20 @@ function onUser(s: SessionState, content: unknown, now: number, meta: boolean): 
     ? (content as Block[]).filter((b) => b?.type === 'tool_result')
     : [];
   if (results.length) {
-    s.pendingTool = null;
-    s.permission = false;
+    // Parallel tool results and Desktop metadata can arrive while a question is still open.
+    if (
+      !s.pendingTool?.id ||
+      results.some((r) => !r.tool_use_id || r.tool_use_id === s.pendingTool?.id)
+    ) {
+      s.pendingTool = null;
+      if (s.act === 'ask') setThinking(s, now);
+      s.permission = false;
+    }
     for (const r of results) {
       const text = textOf(r.content);
       const id = BG_RE.exec(text.trimStart())?.[1];
       const call = turnOf(s).tools.get(str(r.tool_use_id));
+      if (call) call.resolved = true;
       const command = call?.name === 'Bash' ? str(call.input.command) : '';
       if (r.is_error === true && isFailure(text, command)) s.failUntil = now + FAIL_SHOW_MS;
       if (call && r.is_error !== true) addDiff(s, editDiff(call.name, call.input));
@@ -196,7 +209,9 @@ function onUser(s: SessionState, content: unknown, now: number, meta: boolean): 
   endShells(s, text);
   // Esc: no turn_duration follows
   if (text.trimStart().startsWith('[Request interrupted')) return setIdle(s, now);
+  if (meta || !isPrompt(text)) return;
   // new turn
+  s.pendingTool = null;
   s.turnEnded = false;
   s.completedAt = undefined;
   s.permission = false;
@@ -204,7 +219,7 @@ function onUser(s: SessionState, content: unknown, now: number, meta: boolean): 
   s.reason = '';
   turnOf(s).tools.clear();
   // A prompt from the user: thinking until the first tool (or the reply) shows up.
-  if (!meta && isPrompt(text)) setThinking(s, now);
+  setThinking(s, now);
 }
 
 const tokens = (v: unknown): number => (typeof v === 'number' && v >= 0 ? Math.floor(v) : 0);

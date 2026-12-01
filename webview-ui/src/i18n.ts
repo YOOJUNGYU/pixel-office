@@ -7,6 +7,12 @@ import { ROOM_LABELS } from '../../core/src/lan.js';
 import { LANG_STORAGE_KEY } from './constants.js';
 
 const ko = {
+  'mobile.autoNetbird': 'NetBird 자동 연결',
+  'mobile.trustPhone':
+    '처음 한 번, 아래 인증서를 휴대폰에 전송하고 신뢰 설정을 마친 뒤 QR을 스캔하세요. 설치 방법은 아래 안내에서 확인할 수 있습니다.',
+  'mobile.downloadCA': '이 PC의 공개 인증서 받기',
+  'mobile.fingerprint': '인증서 SHA-256 지문',
+
   'bubble.sessionNumber': '세션 #{n}',
   'bubble.unnamedSession': '이름 없는 세션',
   'mobile.deviceName': '기기 이름',
@@ -49,9 +55,9 @@ const ko = {
   'mobile.permission': '휴대폰 설정에서 알림을 허용하세요.',
   'mobile.workerPending': '앱 설치 준비 중입니다. 잠시 후 다시 시도하세요.',
   'mobile.pushError': '알림 설정에 실패했습니다. 네트워크와 알림 권한을 확인하세요.',
-  'mobile.pushOff': '완료 알림 끄기',
-  'mobile.pushOn': '완료 알림 켜기',
-  'mobile.unsupported': '완료 알림은 지원 브라우저 또는 iPhone 홈 화면 앱에서 켤 수 있습니다.',
+  'mobile.pushOff': '세션 알림 끄기',
+  'mobile.pushOn': '세션 알림 켜기',
+  'mobile.unsupported': '세션 알림은 지원 브라우저 또는 iPhone 홈 화면 앱에서 켤 수 있습니다.',
   'mobile.invalidCode': '코드가 만료되었거나 일치하지 않습니다. PC에서 새 코드를 확인하세요.',
   'mobile.pcOffline': 'PC와의 연결을 확인하세요.',
   'mobile.back': '‹ 세션 목록',
@@ -64,7 +70,7 @@ const ko = {
   'mobile.reconnect': '다시 연결',
   'mobile.checking': '연결 확인 중…',
   'mobile.setup':
-    '아직 모바일 접속 주소를 열 수 없습니다. 아래 안내에 따라 PC의 HTTPS 주소를 설정하고 앱을 다시 시작하세요.',
+    '아직 모바일 접속 주소를 열 수 없습니다. PC에서 NetBird를 연결한 뒤 다시 연결을 누르세요. 연결이 계속 안 되면 아래 안내를 확인하세요.',
   'mobile.desktopOffline': 'PC 서버에 연결할 수 없습니다.',
   'mobile.confirmRevoke': '연결한 모든 휴대폰의 접근 권한과 알림을 해제할까요?',
   'mobile.revoked': '휴대폰 연결을 해제했습니다.',
@@ -900,6 +906,12 @@ const ko = {
 export type Key = keyof typeof ko;
 
 const en: Record<Key, string> = {
+  'mobile.autoNetbird': 'Connected through NetBird',
+  'mobile.trustPhone':
+    'For first-time setup, transfer this certificate to your phone and trust it before scanning the QR code. See the setup guide below for the steps.',
+  'mobile.downloadCA': 'Download this PC’s public certificate',
+  'mobile.fingerprint': 'Certificate SHA-256 fingerprint',
+
   'bubble.sessionNumber': 'Session #{n}',
   'bubble.unnamedSession': 'Unnamed session',
   'mobile.deviceName': 'Device name',
@@ -942,7 +954,7 @@ const en: Record<Key, string> = {
   'mobile.workerPending': 'Setting up the app. Try again shortly.',
   'mobile.pushError': 'Check your connection and notification permission, then try again.',
   'mobile.pushOff': 'Turn alerts off',
-  'mobile.pushOn': 'Enable completion alerts',
+  'mobile.pushOn': 'Enable session alerts',
   'mobile.unsupported': 'Enable alerts in a supported browser or the iPhone Home Screen app.',
   'mobile.invalidCode': 'The code expired or did not match. Get a new code on your PC.',
   'mobile.pcOffline': 'Check your connection to the PC.',
@@ -956,7 +968,7 @@ const en: Record<Key, string> = {
   'mobile.reconnect': 'Reconnect',
   'mobile.checking': 'Checking connection…',
   'mobile.setup':
-    'Mobile access is unavailable. Follow the setup guide to configure the HTTPS address, then restart Pixel Office.',
+    'Mobile access is unavailable. Connect NetBird on the PC, then choose Reconnect. If the connection still fails, see the guide below.',
   'mobile.desktopOffline': 'Cannot reach the desktop server.',
   'mobile.confirmRevoke': 'Revoke access and notifications for every paired phone?',
   'mobile.revoked': 'All phones have been disconnected.',

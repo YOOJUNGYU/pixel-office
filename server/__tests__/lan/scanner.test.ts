@@ -26,6 +26,7 @@ import {
   sameDomain,
   statStart,
 } from '../../src/lan/liveness.js';
+import { Notifier } from '../../src/lan/notify.js';
 import { LanService } from '../../src/lan/office.js';
 import { redactView } from '../../src/lan/redact.js';
 import { discoverRoots, Scanner, wslSessionsToCheck } from '../../src/lan/scanner.js';
@@ -56,6 +57,63 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('Scanner', () => {
+  it('notifies PC and phone once per Claude question, through metadata, replay and parallel results', async () => {
+    const file = join(proj, 'desktop.jsonl');
+    const ask = (id: string) =>
+      assistant([{ type: 'tool_use', name: 'AskUserQuestion', id, input: { questions: [] } }]);
+    const result = (id: string) =>
+      JSON.stringify({
+        type: 'user',
+        message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'OK' }] },
+      }) + '\n';
+    const calls: string[] = [];
+    const messages: string[] = [];
+    let desktopEnabled = true;
+    const n = new Notifier(
+      {
+        view: () => PUBLIC_VIEW,
+        people: () => [],
+        local: scanner,
+        settings: () => ({ presence: false, agents: desktopEnabled }),
+      },
+      {
+        lang: 'ko',
+        notify(msg) {
+          messages.push(msg);
+          return true;
+        },
+      },
+      (id, _label, key) => calls.push(id + '/' + key),
+    );
+    writeFileSync(file, ask('baseline'));
+    await scanner.discover();
+    n.tick(t);
+    expect(calls).toEqual([]);
+    const step = async (text: string) => {
+      appendFileSync(file, text);
+      await advance(1000);
+      n.tick(t);
+    };
+    await step(result('baseline') + ask('question-1'));
+    await step(
+      JSON.stringify({
+        type: 'user',
+        isMeta: true,
+        message: { content: '<system-reminder>status</system-reminder>' },
+      }) + '\n',
+    );
+    await step(edit('example.ts') + result('e1') + ask('question-1'));
+    await step(result('question-1'));
+    await step(ask('question-1'));
+    expect(scanner.notificationViews()[0].request).toBeUndefined();
+    expect(messages).toHaveLength(1);
+    desktopEnabled = false;
+    await step(ask('question-2'));
+    await step(ask('question-3')); // a new request even with no non-waiting tick between
+    expect(calls).toEqual(['desktop/question-1', 'desktop/question-2', 'desktop/question-3']);
+    expect(messages).toHaveLength(1);
+  });
+
   it('reports a quick main turn even between polls, once for both Claude completion markers', async () => {
     const file = join(proj, 'phone.jsonl');
     const done =

@@ -35,14 +35,16 @@ self.addEventListener('fetch', (e) => {
   }
 });
 self.addEventListener('push', (e) => {
-  const { id, label } = e.data?.json() || {};
+  const { id, label, eventId, kind = 'done' } = e.data?.json() || {};
+  const ko = navigator.language.toLowerCase().startsWith('ko');
+  const verb = kind === 'waiting'
+    ? (ko ? ' · 응답을 기다립니다.' : ' is waiting for your response.')
+    : (ko ? ' · 작업이 완료되었습니다.' : ' finished.');
   e.waitUntil(
     self.registration.showNotification('Pixel Office', {
-      body: navigator.language.toLowerCase().startsWith('ko')
-        ? (label || '세션') + ' · 작업이 완료되었습니다.'
-        : (label || 'Session') + ' finished.',
+      body: (label || (ko ? '세션' : 'Session')) + verb,
       icon: '/icons/icon-192.png',
-      tag: 'session-' + id,
+      tag: eventId || 'session-' + id,
       data: { id },
     }),
   );

@@ -23,7 +23,7 @@ class FakeScanner extends Scanner {
   ) {
     super({ claude: [], codex: [] });
   }
-  override views(): AgentView[] {
+  override notificationViews(): AgentView[] {
     return this.list();
   }
   override info(id: string): AgentInfo | undefined {
@@ -132,12 +132,12 @@ describe('AgentWatcher (my own agents)', () => {
     w.apply([agent({ act: 'run', target: 'npm test' })]);
     const waitingView = agent({ act: 'run', target: 'npm test', permission: true });
     expect(w.apply([waitingView])).toEqual([
-      { kind: 'waiting', label: 'Claude #1', context: 'npm test' },
+      { id: 's1', kind: 'waiting', label: 'Claude #1', context: 'npm test' },
     ]);
     expect(w.apply([waitingView])).toEqual([]);
     w.apply([agent()]);
     expect(w.apply([agent({ provider: 'codex', act: 'ask', room: 'lounge', target: '' })])).toEqual(
-      [{ kind: 'waiting', label: 'Codex #1', context: '' }],
+      [{ id: 's1', kind: 'waiting', label: 'Codex #1', context: '' }],
     );
   });
 
@@ -145,7 +145,9 @@ describe('AgentWatcher (my own agents)', () => {
     const w = new AgentWatcher();
     w.apply([agent()]);
     expect(w.apply([agent({ act: 'idle', target: '' })])).toEqual([]); // room not debounced yet
-    expect(w.apply([agent(idle)])).toEqual([{ kind: 'done', label: 'Claude #1', context: '' }]);
+    expect(w.apply([agent(idle)])).toEqual([
+      { id: 's1', kind: 'done', label: 'Claude #1', context: '' },
+    ]);
     expect(w.apply([agent(idle)])).toEqual([]);
     w.apply([agent()]);
     expect(w.apply([agent(idle)])).toHaveLength(1);
@@ -163,7 +165,7 @@ describe('AgentWatcher (my own agents)', () => {
     // The main resumes on the result and ends its own turn: that is the one notification.
     expect(w.apply([agent(), { ...sub, ...idle }])).toEqual([]);
     expect(w.apply([agent(idle), { ...sub, ...idle }])).toEqual([
-      { kind: 'done', label: 'Claude #1', context: '' },
+      { id: 's1', kind: 'done', label: 'Claude #1', context: '' },
     ]);
     expect(w.apply([agent(idle)])).toEqual([]);
     // another session's busy child does not hold this one back

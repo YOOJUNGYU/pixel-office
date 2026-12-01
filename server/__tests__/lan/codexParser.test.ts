@@ -39,6 +39,30 @@ describe('applyCodexLine', () => {
     expect(s.lastLineAt).toBe(1_000);
   });
 
+  it('keeps a Codex input request pending until its own result arrives', () => {
+    const s = mk();
+    applyCodexLine(
+      s,
+      item({
+        type: 'function_call',
+        name: 'functions.request_user_input',
+        call_id: 'question',
+        arguments: '{}',
+      }),
+      100,
+    );
+    expect(s).toMatchObject({
+      act: 'ask',
+      permission: true,
+      pendingTool: { id: 'question', at: 100 },
+    });
+    applyCodexLine(s, output('done', 'unrelated'), 200);
+    expect(s.permission).toBe(true);
+    applyCodexLine(s, output('selected', 'question'), 300);
+    expect(s.permission).toBe(false);
+    expect(s.act).not.toBe('ask');
+  });
+
   it('apply_patch -> coding, basename', () => {
     const s = mk();
     applyCodexLine(

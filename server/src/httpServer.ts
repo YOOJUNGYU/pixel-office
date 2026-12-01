@@ -1,3 +1,5 @@
+import { X509Certificate } from 'node:crypto';
+
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import type { FastifyInstance } from 'fastify';
@@ -36,6 +38,7 @@ import type { Updater } from './lan/updater.js';
 import { APP_VERSION } from './lan/updater.js';
 import type { UsageIndex } from './lan/usage.js';
 import { roomColorsOf, sanitizeLayout } from './layoutPersistence.js';
+import { localPeerAddress } from './mobile/netbird.js';
 import type { MobileOptions } from './mobile/server.js';
 import { mobileServer } from './mobile/server.js';
 
@@ -69,7 +72,7 @@ export interface HttpServerOptions {
   transcripts?: TranscriptService;
   /** Token usage (local only): the page's usage panel data. */
   usage?: UsageIndex;
-  mobile?: MobileOptions;
+  mobile?: (pairing: boolean) => Promise<MobileOptions | undefined>;
   /** `GET /api/health?waiting`: a page showing "server is off" is polling (it reloads by itself). */
   onWaitingPage?: () => void;
   /** Internet public office relay: status for the handshake, admin kick. */
@@ -412,34 +415,79 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     });
   });
 
-  const mobile = options.mobile;
-  const phone =
-    mobile && options.staticDir && options.transcripts
-      ? await mobileServer(
-          mobile,
-          options.staticDir,
-          options.transcripts,
-          onUsageMessage,
-          (socket) => {
-            usageRanges.delete(socket);
-            searches.delete(socket);
-          },
-        ).catch((err) => {
-          console.error('[Pixel Office] Could not start the mobile listener:', err);
-          return undefined;
-        })
-      : undefined;
-  if (mobile && phone) {
-    // Device management routes exist only on the loopback desktop listener.
-    app.post<{ Querystring: { reuse?: string } }>('/api/mobile/pairing', async (req, reply) =>
-      reply
-        .header('Cache-Control', 'no-store')
-        .send({ origin: mobile.origin, ...mobile.devices.issue(req.query.reuse === '1') }),
+  let phone: Awaited<ReturnType<typeof mobileServer>> | undefined;
+  let mobile: MobileOptions | undefined;
+  let closing = false;
+  async function connectPhone(pairing: boolean) {
+    if (closing || !options.mobile || !options.staticDir || !options.transcripts) return;
+    if (
+      phone &&
+      mobile &&
+      (!mobile.identity ||
+        (localPeerAddress(mobile.host!) &&
+          Date.parse(new X509Certificate(mobile.identity.cert).validTo) > Date.now() + 86400000))
+    )
+      return;
+    if (phone) {
+      phone.disconnect();
+      await phone.app.close();
+      phone = undefined;
+      mobile = undefined;
+    }
+    const next = await options.mobile(pairing);
+    if (!next || closing) return;
+    phone = await mobileServer(
+      next,
+      options.staticDir,
+      options.transcripts,
+      onUsageMessage,
+      (socket) => {
+        usageRanges.delete(socket);
+        searches.delete(socket);
+      },
     );
+    mobile = next;
+  }
+  let connecting: Promise<void> | undefined;
+  function ensurePhone(pairing: boolean) {
+    connecting ??= connectPhone(pairing)
+      .catch((err) => {
+        console.error('[Pixel Office] Could not start the mobile listener:', err);
+      })
+      .finally(() => {
+        connecting = undefined;
+      });
+    return connecting;
+  }
+  if (options.mobile) {
+    // All pairing and CA downloads are on the desktop loopback listener.
+    app.post<{ Querystring: { reuse?: string } }>('/api/mobile/pairing', async (req, reply) => {
+      await connecting;
+      await ensurePhone(true);
+      if (!phone || !mobile) return reply.code(503).send({ enabled: false });
+      return reply.header('Cache-Control', 'no-store').send({
+        origin: mobile.origin,
+        ...(mobile.identity && {
+          certificateFingerprint: new X509Certificate(mobile.identity.ca).fingerprint256,
+        }),
+        ...mobile.devices.issue(req.query.reuse === '1'),
+      });
+    });
+    app.get('/api/mobile/certificate', async (_, reply) => {
+      if (!mobile?.identity) return reply.code(404).send();
+      return reply
+        .header('Cache-Control', 'no-store')
+        .header('Content-Disposition', 'attachment; filename="PixelOffice-CA.cer"')
+        .type('application/pkix-cert')
+        .send(new X509Certificate(mobile.identity.ca).raw);
+    });
     app.get('/api/mobile/devices', async (_, reply) =>
-      reply.header('Cache-Control', 'no-store').send(mobile.devices.list()),
+      mobile
+        ? reply.header('Cache-Control', 'no-store').send(mobile.devices.list())
+        : reply.code(503).send(),
     );
     app.post('/api/mobile/devices', async (req, reply) => {
+      if (!mobile || !phone) return reply.code(503).send();
       const { id, action } = (req.body ?? {}) as Record<string, unknown>;
       if (typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id)) return reply.code(400).send();
       if (action === 'revoke') {
@@ -450,14 +498,25 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
       } else return reply.code(400).send();
       return { ok: true };
     });
-    app.post('/api/mobile/revoke', async () => {
+    app.post('/api/mobile/revoke', async (_, reply) => {
+      if (!mobile || !phone) return reply.code(503).send();
       mobile.devices.clear();
       phone.disconnect();
       return { ok: true };
     });
+    app.addHook('onReady', async () => {
+      void ensurePhone(false);
+    });
+    const retry = setInterval(() => {
+      void ensurePhone(false);
+    }, 30000);
+    retry.unref();
     app.addHook('onClose', async () => {
-      phone.disconnect();
-      await phone.app.close();
+      closing = true;
+      clearInterval(retry);
+      await connecting;
+      phone?.disconnect();
+      await phone?.app.close();
     });
   } else {
     app.post('/api/mobile/pairing', async (_, reply) => reply.code(503).send({ enabled: false }));

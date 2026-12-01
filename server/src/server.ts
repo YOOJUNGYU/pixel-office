@@ -46,7 +46,7 @@ export class PixelAgentsServer {
     onWaitingPage?: () => void;
     transcripts?: TranscriptService;
     usage?: UsageIndex;
-    mobile?: MobileOptions;
+    mobile?: (pairing: boolean) => Promise<MobileOptions | undefined>;
     relay?: ClientMessageContext['relay'];
     arcade?: ClientMessageContext['arcade'];
   }): Promise<{ port: number }> {

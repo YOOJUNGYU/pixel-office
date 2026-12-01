@@ -100,7 +100,7 @@ function onToolCall(
   if (d?.[0] === 'server') s.zone = shellZone(d[2]);
   if (name.startsWith('request_user_input')) s.permission = true;
   // ponytail: Codex 승인 대기 미감지, 기록에 승인 이벤트가 생기면 추가
-  s.pendingTool = { name, since: now, exempt: true };
+  s.pendingTool = { id: callId, at: s.lineAt, name, since: now, exempt: true };
   if (callId) callsOf(s).set(callId, { target: s.target, brief: s.brief, stdinId });
 }
 
@@ -119,7 +119,7 @@ function onItem(s: SessionState, p: Obj, now: number): void {
     }
     case 'function_call':
     case 'local_shell_call': {
-      const name = str(p.name) || str(p.type);
+      const name = str(p.name).replace(/^functions\./, '') || str(p.type);
       let args: Obj = obj(p.action);
       try {
         if (typeof p.arguments === 'string') args = obj(JSON.parse(p.arguments));
@@ -137,8 +137,11 @@ function onItem(s: SessionState, p: Obj, now: number): void {
       return onToolCall(s, 'web_search', callId, ['library', 'web', ''], now);
     case 'custom_tool_call_output':
     case 'function_call_output': {
-      s.pendingTool = null;
-      s.permission = false;
+      if (!s.pendingTool?.id || s.pendingTool.id === callId) {
+        s.pendingTool = null;
+        if (s.act === 'ask') setThinking(s, now);
+        s.permission = false;
+      }
       const call = callsOf(s).get(callId);
       const outs = Array.isArray(p.output)
         ? p.output.map((b) => str(obj(b).text))
@@ -182,6 +185,7 @@ function setReason(s: SessionState, text: string): void {
 
 function newTurn(s: SessionState): void {
   s.turnEnded = false;
+  s.pendingTool = null;
   s.completedAt = undefined;
   s.permission = false;
   s.textOnlyAt = null;

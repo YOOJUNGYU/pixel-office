@@ -31,7 +31,7 @@
     <a href="#mac">3. Mac</a>
     <a href="#open">4. How to open</a>
     <a href="#rooms">4-1. Public, team and personal offices</a>
-    <a href="#mobile">4-2. Connect a phone by QR code</a>
+    <a href="#mobile">4-2. Connect your phone and enable session alerts</a>
     <a href="#trouble">5. Other PCs do not show up</a>
     <a href="#uninstall">6. Uninstall</a>
   </nav>
@@ -157,37 +157,24 @@
 </section>
 
 <section id="mobile">
-  <h2>4-2. Connect a phone by QR code</h2>
-  <p>Use the mobile app to check usage, read conversations and send follow-up prompts to supported sessions. Your PC must be running a build of Pixel Office with mobile support.</p>
-  <h3>Join the same NetBird network</h3>
+  <h2>4-2. Connect your phone and enable session alerts</h2>
+  <p>Starting with v1.0.83, opening <b>Mobile access QR</b> on your PC detects its NetBird address and sets up HTTPS and its certificate automatically.</p>
   <ol>
-    <li>Install NetBird on the PC and phone. Sign in to the same NetBird network and allow the VPN connection on the phone. <a href="https://docs.netbird.io/get-started/install">Official installation instructions by platform</a></li>
-    <li>In the NetBird dashboard, check that both devices appear online under Peers and note the PC’s NetBird IP. Allow TCP 47802 from the phone’s group to the PC’s group in the access policy and through the PC firewall. <a href="https://docs.netbird.io/manage/access-control/manage-network-access">Configure access policies</a></li>
+    <li><b>Join the same network.</b> Install NetBird on your PC and phone, sign in to the same NetBird network and allow the VPN connection on the phone. <a href="https://docs.netbird.io/get-started/install">NetBird installation guide</a></li>
+    <li><b>Trust the certificate on your phone once.</b> Open <b>Mobile access QR → Download this PC’s public certificate</b> at the top left of the desktop office. Transfer <code>PixelOffice-CA.cer</code> directly to your phone.
+      <ul>
+        <li>On iPhone, open the file, install the downloaded profile in Settings, then enable full trust for this Pixel Office certificate in <b>General → About → Certificate Trust Settings</b>. <a href="https://support.apple.com/en-us/102390">Apple guide</a></li>
+        <li>On Android, open the security settings and select the file under <b>Install a certificate → CA certificate</b>. Menu names vary by device. <a href="https://support.google.com/pixelphone/answer/2844832">Android guide</a></li>
+      </ul>
+    </li>
+    <li><b>Scan the QR code and install the app.</b> In Safari on iPhone, choose <b>Share → Add to Home Screen</b>. On Android, choose <b>Install app</b> or <b>Add to Home screen</b> from the browser menu.</li>
+    <li><b>Approve the device.</b> Launch the app from the home screen. Enter a device name and the eight-digit code beside the QR. Match the six-digit number on both screens and click <b>Approve</b> on the PC. The pairing code and approval request each expire after five minutes. To revoke a device’s access and alerts, open <b>Approved devices</b> in the same menu.</li>
+    <li><b>Enable session alerts.</b> Tap <b>Enable session alerts</b> on the phone and allow notifications. Keep Pixel Office running on the PC to receive alerts when a session finishes or needs your response, even with the mobile app closed. On iPhone, use the installed Home Screen app on iOS 16.4 or later. <a href="https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/">Web Push on iPhone</a></li>
   </ol>
-  <h3>Set the mobile HTTPS address</h3>
-  <p>Set a DNS name that resolves to the PC’s NetBird IP from the phone. Obtain a TLS certificate chain trusted by the phone and the matching private key in PEM format. Use your organization’s certificate service or issue a certificate for a domain you own using DNS-01. Replace the example IP, hostname and file paths below.</p>
-  <p>Quit the running PC app from Settings, then start it with the command for your platform. The examples configure this launch. For automatic startup, save the same settings in your Windows user environment or the macOS login agent’s environment.</p>
-  <details open><summary>Windows installer · PowerShell</summary><pre><code>$env:PIXEL_OFFICE_MOBILE_HOST = "100.80.10.20"
-$env:PIXEL_OFFICE_MOBILE_ORIGIN = "https://office.example.net:47802"
-$env:PIXEL_OFFICE_MOBILE_CERT = "C:\certs\office-fullchain.pem"
-$env:PIXEL_OFFICE_MOBILE_KEY = "C:\certs\office-key.pem"
-&amp; "$env:ProgramFiles\PixelOffice\PixelOffice.exe" --open</code></pre></details>
-  <details><summary>macOS installer · Terminal</summary><pre><code>export PIXEL_OFFICE_MOBILE_HOST=100.80.10.20
-export PIXEL_OFFICE_MOBILE_ORIGIN=https://office.example.net:47802
-export PIXEL_OFFICE_MOBILE_CERT="$HOME/certs/office-fullchain.pem"
-export PIXEL_OFFICE_MOBILE_KEY="$HOME/certs/office-key.pem"
-app="/Applications/Pixel Office.app/Contents/Resources"
-"$app/node" "$app/app/cli.js" --open</code></pre></details>
-  <p>For a source checkout, run <code>npm ci</code> and <code>npm run build</code>, then start <code>node dist/cli.js --open</code> with the same variables. To use a different port, update <code>PIXEL_OFFICE_MOBILE_PORT</code>, the mobile URL and the access policy together.</p>
-  <p>If a private HTTPS proxy already runs on this PC, set only <code>PIXEL_OFFICE_MOBILE_ORIGIN</code> to the HTTPS origin used by the phone. Forward to <code>http://127.0.0.1:47802</code> and preserve the original Host header and WebSocket upgrades. <a href="https://docs.netbird.io/use-cases/security/private-no-inbound">NetBird private HTTPS proxy setup</a></p>
-  <h3>Scan, install and enable notifications</h3>
-  <ol>
-    <li>Open <b>Mobile access QR</b> at the top left of the desktop office. Connect the phone to NetBird and scan with its camera to open this PC’s mobile HTTPS address.</li>
-    <li>In Safari on iPhone, choose <b>Share → Add to Home Screen</b>. On Android, choose <b>Install app</b> or <b>Add to Home screen</b> from the browser menu. Launch the installed app and enter a device name and the eight-digit code beside the QR. Each code works once for five minutes. Choose <b>Get new code</b> if it expires.</li>
-    <li>Match the six-digit number on the phone to the number under <b>Pending requests</b> in the desktop QR menu. Click <b>Approve</b> on the PC within five minutes. Under <b>Approved devices</b>, you can revoke one device’s access and alerts at any time.</li>
-    <li>Choose <b>Enable completion alerts</b> on the phone and grant permission. On iPhone use the installed Home Screen app on iOS 16.4 or later. Keep Pixel Office running on the PC to receive completion alerts. <a href="https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/">Web Push on iPhone</a></li>
-  </ol>
-  <p><b>No QR code?</b> Check the HTTPS origin and certificate paths, then fully quit and restart Pixel Office. <b>Page unreachable after scanning?</b> Check the phone’s NetBird connection, DNS, policy and firewall port. For a certificate warning, check the certificate’s hostname and whether the phone trusts its issuer.</p>
+  <details><summary>Connection troubleshooting</summary>
+    <p>If the QR code is missing, check that NetBird is connected on the PC, then choose <b>Reconnect</b>. If the page does not open after scanning, check the phone’s VPN connection. On managed networks, the phone needs access to TCP 47802 on the PC. <a href="https://docs.netbird.io/manage/access-control/manage-network-access">NetBird access policy guide</a></p>
+    <p>If the PC’s NetBird address changes or its certificate is renewed, download the current certificate from the QR menu and install it on your phone.</p>
+  </details>
 </section>
 
 <section id="trouble">

@@ -1,5 +1,6 @@
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID, X509Certificate } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { get as httpsGet } from 'node:https';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 
@@ -7,8 +8,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import * as webpush from 'web-push';
 import { WebSocket } from 'ws';
 
+import { FileStateAdapter } from '../src/fileStateAdapter.js';
+import { createHttpServer } from '../src/httpServer.js';
 import { TranscriptService } from '../src/lan/transcript.js';
 import { MobileDevices, validSubscription } from '../src/mobile/devices.js';
+import { localPeerAddress, peerIdentity } from '../src/mobile/netbird.js';
 import { MobilePrompts } from '../src/mobile/prompts.js';
 import { mobileServer } from '../src/mobile/server.js';
 
@@ -27,6 +31,93 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
+it('reuses the local NetBird identity and signs only the peer IP certificate', async () => {
+  expect(localPeerAddress('0.0.0.0')).toBe(false);
+  expect(localPeerAddress('127.0.0.1')).toBe(false);
+  const dir = temp();
+  const ip = '100.80.12.34';
+  const identity = await peerIdentity(dir, ip);
+  const ca = new X509Certificate(identity.ca);
+  const leaf = new X509Certificate(identity.cert);
+  expect(ca.ca).toBe(true);
+  expect(leaf.ca).toBe(false);
+  expect(leaf.verify(ca.publicKey)).toBe(true);
+  expect(leaf.checkIP(ip)).toBe(ip);
+  expect(leaf.checkIP('100.80.12.35')).toBeUndefined();
+  expect(await peerIdentity(dir, ip)).toEqual(identity);
+});
+it('sets up TLS on demand and exports only the public CA through desktop loopback', async () => {
+  const dir = temp();
+  writeFileSync(path.join(dir, 'mobile.html'), '<title>phone</title>');
+  const host = '127.0.0.1';
+  const identity = await peerIdentity(dir, host);
+  const devices = new MobileDevices(dir);
+  const transcripts = new TranscriptService({ transcriptOf: () => undefined });
+  const opts = {
+    origin: 'https://' + host,
+    host,
+    port: 0,
+    identity,
+    devices,
+    prompts: new MobilePrompts(() => undefined),
+    snapshot: () => ({}),
+  };
+  const desktop = await createHttpServer({
+    adapter: new FileStateAdapter(),
+    logger: false,
+    port: 0,
+    staticDir: dir,
+    transcripts,
+    mobile: async (pairing) => (pairing ? opts : undefined),
+  });
+  const base = 'http://127.0.0.1:' + String(desktop.port);
+  try {
+    expect((await fetch(base + '/api/mobile/certificate')).status).toBe(404);
+    const pair = await fetch(base + '/api/mobile/pairing', { method: 'POST' });
+    expect(pair.status).toBe(200);
+    const ca = await fetch(base + '/api/mobile/certificate');
+    const der = Buffer.from(await ca.arrayBuffer());
+    expect(await pair.json()).toMatchObject({
+      certificateFingerprint: new X509Certificate(der).fingerprint256,
+    });
+    const denied = await fetch(base + '/api/mobile/certificate', {
+      headers: { Origin: 'https://other.example' },
+    });
+    expect(denied.status).toBe(403);
+    const phone = await mobileServer(
+      opts,
+      dir,
+      transcripts,
+      () => false,
+      () => {},
+    );
+    try {
+      const address = phone.app.server.address();
+      if (!address || typeof address === 'string') throw new Error('port');
+      const status = await new Promise((resolve) => {
+        httpsGet(
+          {
+            hostname: host,
+            port: address.port,
+            path: '/api/device',
+            ca: identity.ca,
+            headers: { host },
+          },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode);
+          },
+        ).on('error', (err) => resolve(err.message));
+      });
+      expect(status).toBe(401); // trusted TLS, device approval still required
+    } finally {
+      await phone.app.close();
+    }
+  } finally {
+    await desktop.app.close();
+    transcripts.stop();
+  }
+});
 it('pairs once with an attempt limit, persists a hashed credential and key, and revokes both access and push', () => {
   const dir = temp();
   const devices = new MobileDevices(dir);
@@ -83,7 +174,7 @@ it('rejects expired and denied requests and revokes previously paired legacy cre
   expect(upgraded.list().approved).toEqual([]);
   expect(upgraded.publicKey).toBe(vapid.publicKey);
   const send = vi.mocked(webpush.sendNotification);
-  await upgraded.done('test', 'test', 'https://office.example.org');
+  await upgraded.notify('done', 'test', 'test', 'turn-1', 'https://office.example.org');
   expect(send).not.toHaveBeenCalled();
 });
 
@@ -107,14 +198,31 @@ it('delivers encrypted completion payloads only to subscribed phones and expires
   expect(validSubscription(sub)).toBe(true);
   expect(validSubscription({ ...sub, endpoint: 'https://127.0.0.1/internal' })).toBe(false);
   devices.subscribe(id, sub);
-  const send = vi.mocked(webpush.sendNotification).mockRejectedValue({ statusCode: 410 });
-  await devices.done('test', 'Claude #1', 'https://office.example.org');
+  devices.pair(devices.issue().code, 're-paired phone');
+  const replacement = devices.list().pending[0].id;
+  devices.decide(replacement, true);
+  devices.subscribe(replacement, sub);
+  expect(devices.subscribed(id)).toBe(false);
+  const send = vi
+    .mocked(webpush.sendNotification)
+    .mockResolvedValue({ statusCode: 201, headers: {}, body: '' });
+  await devices.notify('waiting', 'test', 'Claude #1', 'question-1', 'https://office.example.org');
+  const wait = JSON.parse(String(send.mock.calls[0][1]));
+  expect(wait).toMatchObject({
+    kind: 'waiting',
+    id: 'test',
+    label: 'Claude #1',
+    eventId: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
+  send.mockRejectedValue({ statusCode: 410 });
+  await devices.notify('done', 'test', 'Claude #1', 'turn-1', 'https://office.example.org');
   expect(send).toHaveBeenCalledWith(
     sub,
-    JSON.stringify({ id: 'test', label: 'Claude #1' }),
+    expect.stringContaining('"kind":"done"'),
     expect.objectContaining({ vapidDetails: expect.anything() }),
   );
-  expect(devices.subscribed(id)).toBe(false);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(devices.subscribed(replacement)).toBe(false);
 });
 
 // Use a test CLI in a private PATH. No real conversation or model invocation is involved.

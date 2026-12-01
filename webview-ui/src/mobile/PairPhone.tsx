@@ -8,6 +8,7 @@ interface Pairing {
   origin: string;
   code: string;
   expiresAt: number;
+  certificateFingerprint?: string;
 }
 interface DeviceList {
   activeCode: string | null;
@@ -146,6 +147,23 @@ export function PairPhone({ onClose }: { onClose: () => void }) {
       </header>
       {pairing && (
         <>
+          {pairing.certificateFingerprint && (
+            <div className="grid gap-4 border-b-2 border-border pb-6">
+              <strong>{t('mobile.autoNetbird')}</strong>
+              <p>{t('mobile.trustPhone')}</p>
+              <a
+                className="underline text-accent-bright"
+                download="PixelOffice-CA.cer"
+                href="/api/mobile/certificate"
+              >
+                {t('mobile.downloadCA')}
+              </a>
+              <details>
+                <summary>{t('mobile.fingerprint')}</summary>
+                <code className="break-all select-text">{pairing.certificateFingerprint}</code>
+              </details>
+            </div>
+          )}
           <QRCodeSVG
             value={pairing.origin}
             size={200}

@@ -13,8 +13,9 @@ import {
   NOTIFY_TITLE_SHORT_MAX,
   PRESENCE_LEAVE_GRACE_MS,
   PRESENCE_SETTLE_MS,
+  SESSION_TTL_MS,
 } from '../constants.js';
-import type { AgentInfo, Scanner } from './scanner.js';
+import type { AgentInfo, NotificationView, Scanner } from './scanner.js';
 
 interface Person {
   peerId: string;
@@ -108,11 +109,15 @@ const idle = (v: AgentView): boolean => v.room === 'lounge' && v.act === 'idle';
 export class AgentWatcher {
   private last = new Map<string, { waiting: boolean; idle: boolean }>();
 
+  private readonly requests = new Map<string, { seen: Set<string>; lastSeen: number }>();
+  constructor(private readonly startedAt = Date.now()) {}
+
   apply(
-    views: AgentView[],
+    views: NotificationView[],
     info: (id: string) => AgentInfo | undefined = () => undefined,
-  ): AgentEvent[] {
-    const out: AgentEvent[] = [];
+    nowMs = Date.now(),
+  ): (AgentEvent & { id: string; requestKey?: string })[] {
+    const out: (AgentEvent & { id: string; requestKey?: string })[] = [];
     const next = new Map<string, { waiting: boolean; idle: boolean }>();
     // ponytail: a turn that ends while a child runs and is never resumed says nothing (Claude resumes on the child's result)
     const busyKids = new Set(views.filter((c) => !idle(c)).map((c) => c.parentId));
@@ -122,13 +127,26 @@ export class AgentWatcher {
       const now = { waiting: waiting(v), idle: idle(v) };
       const prev = this.last.get(v.id);
       next.set(v.id, now);
-      if (!prev) continue;
+      let newWait = now.waiting && !!prev && !prev.waiting;
+      let history = this.requests.get(v.id);
+      if (history) history.lastSeen = nowMs;
+      if (now.waiting && v.request) {
+        if (!history) {
+          history = { seen: new Set(), lastSeen: nowMs };
+          this.requests.set(v.id, history);
+        }
+        newWait = !history.seen.has(v.request.key) && v.request.at >= this.startedAt;
+        history.seen.add(v.request.key);
+      }
+      if (!prev && !newWait) continue;
       const label = `${v.provider === 'claude' ? 'Claude' : 'Codex'} #${v.num.toString()}`;
-      const finished = now.idle && !prev.idle && !busyKids.has(v.id);
-      const kind = now.waiting && !prev.waiting ? 'waiting' : finished ? 'done' : null;
+      const finished = !!prev && now.idle && !prev.idle && !busyKids.has(v.id);
+      const kind = newWait ? 'waiting' : finished ? 'done' : null;
       if (!kind) continue;
       const { title, folder } = info(v.id) ?? {};
       out.push({
+        id: v.id,
+        ...(newWait && v.request && { requestKey: v.request.key }),
         kind,
         label,
         context: kind === 'waiting' && v.permission ? v.target : '',
@@ -136,6 +154,8 @@ export class AgentWatcher {
         ...(folder && { folder }),
       });
     }
+    for (const [id, history] of this.requests)
+      if (!next.has(id) && nowMs - history.lastSeen > SESSION_TTL_MS) this.requests.delete(id);
     this.last = next;
     return out;
   }
@@ -195,7 +215,7 @@ export interface NotifySettings {
 
 export class Notifier {
   private readonly presence = new PresenceWatcher();
-  private readonly agents = new AgentWatcher();
+  private readonly agents: AgentWatcher;
 
   constructor(
     private readonly src: {
@@ -207,7 +227,10 @@ export class Notifier {
       settings(): NotifySettings;
     },
     private readonly out: { lang: NotifyLang; notify(body: string): boolean },
-  ) {}
+    private readonly onWaiting?: (id: string, label: string, key: string) => void,
+  ) {
+    this.agents = new AgentWatcher(src.local.observedSince);
+  }
 
   /** One tick: watchers always run (so turning a setting on never fires stale news). */
   tick(now = Date.now()): void {
@@ -216,8 +239,11 @@ export class Notifier {
     const people = this.src.people(view);
     const change = this.presence.apply(people, now);
     const { local } = this.src;
-    const events = this.agents.apply(local.views(), (id) => local.info(id));
+    const events = this.agents.apply(local.notificationViews(), (id) => local.info(id), now);
     if (change.joined.length + change.left.length + events.length === 0) return;
+    for (const event of events)
+      if (event.kind === 'waiting')
+        this.onWaiting?.(event.id, event.label, event.requestKey ?? String(now));
     const { lang } = this.out;
     const settings = this.src.settings();
     for (const body of settings.presence ? presenceText(lang, change) : []) this.send(body);

@@ -45,6 +45,11 @@ export { CHILD_IDLE_TTL_MS, SESSION_TTL_MS, TAIL_BYTES };
 export type { Roots } from './roots.js';
 export { discoverRoots, parseWslList } from './roots.js';
 
+export interface NotificationView extends AgentView {
+  /** Local only. Identifies a question or approval even when its display state fluctuates. */
+  request?: { key: string; at: number };
+}
+
 /** What a main session is about, for this PC's own notifications. LOCAL ONLY. */
 export interface AgentInfo {
   /** user rename > auto title (Claude) / thread name (Codex) > first prompt; '' unknown */
@@ -191,8 +196,8 @@ function ttl(s: SessionState): number {
 // ponytail: 폴링 기반, WSL 9P 위 수천 파일에서 느리면 루트별 간격 조정
 export class Scanner {
   private files = new Map<string, Tracked>();
-  onTurnDone?: (id: string, label: string) => void;
-  private readonly observedSince: number;
+  onTurnDone?: (id: string, label: string, completedAt: number) => void;
+  readonly observedSince: number;
   private readonly notifiedAt = new Map<string, number>();
   /** Per file: the burn tier shown and when the rate last reached it (HEAT_BURN_HOLD_MS). */
   private burnHold = new Map<string, { burn: AgentHeat['burn']; at: number }>();
@@ -477,6 +482,30 @@ export class Scanner {
     return [...this.files.keys()];
   }
 
+  /** Local notification input. A relocated/mirrored transcript can have two paths for
+   * the same session; only its newest copy can describe the outstanding request. */
+  notificationViews(): NotificationView[] {
+    const latest = new Map<string, Tracked>();
+    for (const tracker of this.files.values()) {
+      const old = latest.get(tracker.s.id);
+      if (
+        !old ||
+        tracker.mtimeMs > old.mtimeMs ||
+        (tracker.mtimeMs === old.mtimeMs && tracker.s.lineAt > old.s.lineAt)
+      )
+        latest.set(tracker.s.id, tracker);
+    }
+    const now = this.now();
+    return Array.from(latest.values()).flatMap(({ s }) => {
+      const views: NotificationView[] = toViews(s, false, now);
+      if (s.permission && s.pendingTool) {
+        const { id, at, name, since } = s.pendingTool;
+        views[0].request = { key: id || name + ':' + String(at ?? since), at: at ?? since };
+      }
+      return views;
+    });
+  }
+
   /** brief=true: commands as program name / description only (always, for peers) */
   views(brief = false): AgentView[] {
     const now = this.now();
@@ -674,6 +703,8 @@ export class Scanner {
       endedAt: null,
     };
     await this.readNew(c.file, t, st.size, now);
+    // Requests found during startup are the baseline (older logs can omit timestamps).
+    if (!this.primed && s.pendingTool) s.pendingTool.at = this.observedSince - 1;
     if (this.isClosed(s) || now - st.mtimeMs > ttl(s)) {
       this.rejected.set(c.file, st.mtimeMs);
       return;
@@ -718,6 +749,7 @@ export class Scanner {
           this.onTurnDone(
             t.s.id,
             (t.s.provider === 'codex' ? 'Codex #' : 'Claude #') + t.s.num.toString(),
+            finished,
           );
         }
         noteAct(t.s);

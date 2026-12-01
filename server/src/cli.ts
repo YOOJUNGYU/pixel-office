@@ -6,6 +6,8 @@
  * (PNGs -> SpriteData) on startup and caches them in memory. Each connecting
  * WebSocket client receives the full state on webviewReady.
  */
+import { existsSync } from 'node:fs';
+
 import * as os from 'os';
 import * as path from 'path';
 
@@ -59,7 +61,9 @@ import {
 import { UsageIndex, usageTranscriptSource } from './lan/usage.js';
 import { launchMobileClaude, runChannel } from './mobile/claudeChannel.js';
 import { MobileDevices } from './mobile/devices.js';
+import { autoTlsFile, netbirdAddress, peerIdentity } from './mobile/netbird.js';
 import { MobilePrompts } from './mobile/prompts.js';
+import type { MobileOptions } from './mobile/server.js';
 import { PixelAgentsServer } from './server.js';
 
 // ── Argument parsing ──────────────────────────────────────────
@@ -212,28 +216,53 @@ export async function main(boot = true): Promise<void> {
   const transcripts = new TranscriptService(sources);
   const lan = new LanService(loadProfile(), scanner);
   const origin = process.env.PIXEL_OFFICE_MOBILE_ORIGIN?.replace(/\/$/, '');
-  const mobile = origin
-    ? {
+  const mobileDir = path.join(os.homedir(), LAYOUT_FILE_DIR);
+  const port = Number(process.env.PIXEL_OFFICE_MOBILE_PORT ?? 47802);
+  let devices =
+    origin || existsSync(path.join(mobileDir, autoTlsFile))
+      ? new MobileDevices(mobileDir)
+      : undefined;
+  let pushOrigin = origin || 'https://yoojungyu.github.io/pixel-office/';
+  const mobile = async (pairing: boolean): Promise<MobileOptions | undefined> => {
+    let connection: Pick<MobileOptions, 'origin' | 'host' | 'key' | 'cert' | 'identity'>;
+    if (origin) {
+      connection = {
         origin,
-        port: Number(process.env.PIXEL_OFFICE_MOBILE_PORT ?? 47802),
         host: process.env.PIXEL_OFFICE_MOBILE_HOST,
         cert: process.env.PIXEL_OFFICE_MOBILE_CERT,
         key: process.env.PIXEL_OFFICE_MOBILE_KEY,
-        devices: new MobileDevices(path.join(os.homedir(), LAYOUT_FILE_DIR)),
-        prompts: new MobilePrompts((id) => sources.transcriptOf(id)),
-        snapshot: () => ({
-          type: 'officeSnapshot',
-          selfPeerId: lan.self().id,
-          agents: buildOffice(lan.self(), scanner.views(), []),
-        }),
-      }
-    : undefined;
-  if (mobile)
-    scanner.onTurnDone = (id, label) => {
-      void mobile.devices
-        .done(id, label, mobile.origin)
-        .catch((err) => console.error('[Pixel Office] mobile notification:', err));
+      };
+    } else {
+      if (!pairing && !existsSync(path.join(mobileDir, autoTlsFile))) return;
+      const ip = await netbirdAddress();
+      if (!ip) return;
+      connection = {
+        origin: 'https://' + ip + ':' + String(port),
+        host: ip,
+        identity: await peerIdentity(mobileDir, ip),
+      };
+    }
+    devices ??= new MobileDevices(mobileDir);
+    pushOrigin = connection.origin;
+    return {
+      ...connection,
+      port,
+      devices,
+      prompts: new MobilePrompts((id) => sources.transcriptOf(id)),
+      snapshot: () => ({
+        type: 'officeSnapshot',
+        selfPeerId: lan.self().id,
+        agents: buildOffice(lan.self(), scanner.views(), []),
+      }),
     };
+  };
+  function notifyPhone(kind: 'done' | 'waiting', id: string, label: string, key: string) {
+    if (devices)
+      void devices
+        .notify(kind, id, label, key, pushOrigin)
+        .catch((err) => console.error('[Pixel Office] mobile notification:', err));
+  }
+  scanner.onTurnDone = (id, label, at) => notifyPhone('done', id, label, String(at));
   const pins = new KnownPeers();
   const udpPort = Number(process.env[UDP_PORT_ENV]) || LAN_UDP_PORT;
   const udpTargets = process.env[UDP_TARGETS_ENV]?.split(',').filter(Boolean);
@@ -431,6 +460,7 @@ export async function main(boot = true): Promise<void> {
         },
       },
       tray,
+      (id, label, key) => notifyPhone('waiting', id, label, key),
     );
     setInterval(() => {
       void (async () => {

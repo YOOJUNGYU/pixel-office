@@ -24,24 +24,9 @@
 
 ## 모바일 접속
 
-PC와 휴대폰을 같은 NetBird 네트워크에 연결하면 휴대폰에서 **사용량 · 세션** 화면을 열 수 있습니다. 진행 중인 세션과 과거 대화를 조회하고, 입력이 가능한 세션에 후속 프롬프트를 보낼 수 있습니다.
+PC와 휴대폰을 같은 NetBird 네트워크에 연결하고 PC 왼쪽 위 **모바일 접속 QR**을 여세요. Pixel Office가 접속 주소와 인증서를 자동으로 준비합니다. 처음 한 번은 휴대폰에서 이 PC의 공개 인증서를 신뢰한 뒤 QR을 스캔해 홈 화면에 앱을 설치하세요.
 
-1. NetBird에서 휴대폰이 PC의 모바일 HTTPS 포트에 접속할 수 있도록 피어 정책을 설정합니다. 아래 예시의 IP와 DNS 이름을 실제 PC의 피어 주소로 바꾸고, 휴대폰이 신뢰하는 해당 DNS 이름의 인증서와 키를 준비합니다.
-2. PC에서 Pixel Office를 종료한 뒤 다음 환경으로 시작합니다. 저장소에서 처음 실행한다면 먼저 `npm ci`와 `npm run build`를 실행합니다. 설치판은 같은 환경 변수를 지정한 후 앱을 다시 시작할 수 있습니다.
-
-   ```sh
-   PIXEL_OFFICE_MOBILE_HOST=100.80.10.20 \
-   PIXEL_OFFICE_MOBILE_PORT=47802 \
-   PIXEL_OFFICE_MOBILE_ORIGIN=https://office.example.net:47802 \
-   PIXEL_OFFICE_MOBILE_CERT=/path/to/fullchain.pem \
-   PIXEL_OFFICE_MOBILE_KEY=/path/to/privkey.pem \
-   node dist/cli.js
-   ```
-
-   이미 사설망 HTTPS 프록시를 운영한다면 `PIXEL_OFFICE_MOBILE_ORIGIN`만 지정하고 그 주소를 `127.0.0.1:47802`로 연결해도 됩니다. 프록시는 원래 Host 헤더와 WebSocket 업그레이드를 전달해야 합니다. 데스크톱 전용 포트는 47801입니다. [NetBird 전용 HTTPS 서비스 구성](https://docs.netbird.io/use-cases/security/private-no-inbound)
-
-3. PC 왼쪽 위 **모바일 접속 QR**을 휴대폰 카메라로 스캔하고 홈 화면에 설치합니다. 앱에서 기기 이름과 QR 옆의 8자리 연결 코드를 입력합니다. 휴대폰에 뜬 6자리 확인 번호와 PC의 **승인 대기** 목록에 뜬 번호가 일치하면 5분 안에 PC에서 **승인**을 누릅니다. [NetBird 설치 및 모바일 설정 안내](https://yoojungyu.github.io/pixel-office/install.html#mobile) 코드는 5분 동안 한 번만 사용할 수 있습니다. 같은 메뉴의 **승인된 기기**에서 기기별 접근과 푸시 구독을 취소할 수 있습니다. 이전에 코드만 입력해 연결한 기기는 다시 승인을 받아야 합니다.
-4. 모바일에서 **완료 알림 켜기**를 누르고 알림 권한을 허용합니다. PC에서 Pixel Office를 실행해 두면 모바일 앱을 닫아도 세션 완료 알림을 받습니다. 알림을 누르면 해당 대화가 열립니다. iPhone은 iOS 16.4 이상에서 홈 화면에 추가한 앱을 열어 권한을 허용해야 합니다. 알림 전달에는 PC와 휴대폰의 브라우저 푸시 서비스 연결이 필요합니다. [WebKit의 iPhone 웹 푸시 안내](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+앱에 8자리 연결 코드를 입력하고 두 화면의 6자리 확인 번호가 일치하면 PC에서 **승인**을 누르세요. 모바일 앱에서 사용량과 세션을 확인하고 지원되는 세션에 후속 프롬프트를 보낼 수 있습니다. **세션 알림 켜기**를 누르면 작업 완료와 응답 대기 알림을 받습니다. [휴대폰 연결과 세션 알림 안내](https://yoojungyu.github.io/pixel-office/install.html#mobile)
 
 **세션별 입력 방법**
 

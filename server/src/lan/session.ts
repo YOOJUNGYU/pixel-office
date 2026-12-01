@@ -51,7 +51,7 @@ export interface SessionState {
   todo: AgentTodo | null;
   /** Lines added / removed by this session's edits (from what was read of the transcript). */
   diff: AgentDiff;
-  pendingTool: { name: string; since: number; exempt: boolean } | null;
+  pendingTool: { id?: string; at?: number; name: string; since: number; exempt: boolean } | null;
   textOnlyAt: number | null;
   turnEnded: boolean;
   /** Provider-confirmed completion of the current turn (never an idle timeout or cancellation). */

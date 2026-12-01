@@ -10,12 +10,14 @@ import { SNAPSHOT_INTERVAL_MS } from '../constants.js';
 import type { TranscriptService } from '../lan/transcript.js';
 import { uuid } from './claudeChannel.js';
 import { MobileDevices, validSubscription } from './devices.js';
+import type { MobileIdentity } from './netbird.js';
 import { MobilePrompts } from './prompts.js';
 
 export interface MobileOptions {
   origin: string;
   port: number;
   host?: string;
+  identity?: MobileIdentity;
   cert?: string;
   key?: string;
   devices: MobileDevices;
@@ -37,10 +39,14 @@ export async function mobileServer(
       'PIXEL_OFFICE_MOBILE_ORIGIN must be an HTTPS origin (without a trailing slash)',
     );
   const host = options.host ?? '127.0.0.1';
-  if (!!options.key !== !!options.cert || (host !== '127.0.0.1' && !options.key))
+  if (
+    !!options.key !== !!options.cert ||
+    (host !== '127.0.0.1' && !options.key && !options.identity)
+  )
     throw new Error('A mobile network listener requires both a TLS certificate and private key');
-  const tls =
-    options.cert && options.key
+  const tls = options.identity
+    ? { https: { cert: options.identity.cert, key: options.identity.key } }
+    : options.cert && options.key
       ? { https: { cert: readFileSync(options.cert), key: readFileSync(options.key) } }
       : {};
   const app = Fastify({ bodyLimit: 65536, ...tls });
