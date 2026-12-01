@@ -40,9 +40,12 @@ self.addEventListener('push', (e) => {
   const verb = kind === 'waiting'
     ? (ko ? ' · 응답을 기다립니다.' : ' is waiting for your response.')
     : (ko ? ' · 작업이 완료되었습니다.' : ' finished.');
+  const body = kind === 'test'
+    ? (ko ? '세션 알림이 켜졌습니다.' : 'Session alerts are on.')
+    : (label || (ko ? '세션' : 'Session')) + verb;
   e.waitUntil(
     self.registration.showNotification('Pixel Office', {
-      body: (label || (ko ? '세션' : 'Session')) + verb,
+      body,
       icon: '/icons/icon-192.png',
       tag: eventId || 'session-' + id,
       data: { id },

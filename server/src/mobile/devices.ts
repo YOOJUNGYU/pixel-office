@@ -161,24 +161,48 @@ export class MobileDevices {
         .map(async ([device, { subscription }]) => {
           if (!subscription || endpoints.has(subscription.endpoint)) return;
           endpoints.add(subscription.endpoint);
-          try {
-            await webpush.sendNotification(subscription, payload, {
-              topic: eventId.slice(0, 32),
-              TTL: 3600,
-              timeout: 12000,
-              vapidDetails: { subject, ...this.state.vapid },
-            });
-          } catch (err) {
-            const status = (err as { statusCode?: number }).statusCode;
-            if (
-              (status === 404 || status === 410) &&
-              this.state.devices[device]?.subscription === subscription
-            )
-              this.subscribe(device);
-            else console.warn('[Pixel Office] Mobile push delivery failed', status ?? 'network');
-          }
+          await this.push(device, subscription, payload, eventId, subject);
         }),
     );
+  }
+  /** One confirmation to the device that just turned alerts on: proves the whole push path. */
+  async test(device: string, subject: string) {
+    const subscription = this.state.devices[device]?.subscription;
+    if (!subscription) return false;
+    const eventId = hash('test' + device + Date.now().toString());
+    return this.push(
+      device,
+      subscription,
+      JSON.stringify({ kind: 'test', eventId }),
+      eventId,
+      subject,
+    );
+  }
+  private async push(
+    device: string,
+    subscription: PushSubscription,
+    payload: string,
+    eventId: string,
+    subject: string,
+  ) {
+    try {
+      await webpush.sendNotification(subscription, payload, {
+        topic: eventId.slice(0, 32),
+        TTL: 3600,
+        timeout: 12000,
+        vapidDetails: { subject, ...this.state.vapid },
+      });
+      return true;
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode;
+      if (
+        (status === 404 || status === 410) &&
+        this.state.devices[device]?.subscription === subscription
+      )
+        this.subscribe(device);
+      else console.warn('[Pixel Office] Mobile push delivery failed', status ?? 'network');
+      return false;
+    }
   }
 }
 

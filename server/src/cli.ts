@@ -259,7 +259,10 @@ export async function main(boot = true): Promise<void> {
       ...connection,
       port,
       devices,
-      prompts: new MobilePrompts((id) => sources.transcriptOf(id)),
+      prompts: new MobilePrompts(
+        (id) => sources.transcriptOf(id),
+        (id) => scanner.views().some((v) => v.id === id && (v.act !== 'idle' || v.permission)),
+      ),
       snapshot: () => ({
         type: 'officeSnapshot',
         selfPeerId: lan.self().id,

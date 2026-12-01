@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { OfficeAgent } from '../../../core/src/lan.js';
 import type { TranscriptEntry } from '../../../core/src/messages.js';
@@ -172,6 +173,11 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   }, [find, matches, more, loading, info, onLoadEarlier]);
   const shell = info?.kind === 'shell';
   const mobile = document.documentElement.dataset.mobile === 'true';
+  // The phone header hosts the map toggle (Mobile.tsx `mobile-header-slot`); found after mount.
+  const [mapSlot, setMapSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (mobile) setMapSlot(document.getElementById('mobile-header-slot'));
+  }, [mobile]);
   const shown = useMemo(
     () =>
       entries
@@ -290,16 +296,20 @@ export const TranscriptPanel = memo(function TranscriptPanel({
       {info && info.kind !== 'shell' && <ActivityStrip entries={entries} more={state.more} />}
       {mobile && info && !shell && (
         <>
-          <button
-            type="button"
-            className="mobile-map-toggle"
-            aria-expanded={mapOpen}
-            aria-controls="session-map"
-            onClick={() => setMapOpen(!mapOpen)}
-          >
-            {t('transcript.mapTitle')}
-            <span aria-hidden="true">{mapOpen ? '▴' : '▾'}</span>
-          </button>
+          {mapSlot &&
+            createPortal(
+              <button
+                type="button"
+                className="mobile-map-toggle"
+                aria-expanded={mapOpen}
+                aria-controls="session-map"
+                onClick={() => setMapOpen(!mapOpen)}
+              >
+                {t('transcript.mapTitle')}
+                <span aria-hidden="true">{mapOpen ? '▴' : '▾'}</span>
+              </button>,
+              mapSlot,
+            )}
           <div id="session-map" className="mobile-map-panel" hidden={!mapOpen}>
             {mapOpen && <Minimap scroller={scroller} content={content} horizontal />}
           </div>

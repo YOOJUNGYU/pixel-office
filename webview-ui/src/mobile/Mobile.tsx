@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { MOBILE_PUSH_TIMEOUT_MS } from '../constants.js';
 import { t, useLang } from '../i18n.js';
 import { TranscriptWindow } from '../lan/TranscriptWindow.js';
 import { popoutFind, popoutId } from '../lan/transcriptWindows.js';
@@ -83,7 +84,9 @@ function Composer({ id }: { id: string }) {
           setMode('read');
           return;
         }
-        setStatus(t('mobile.deliveryError'));
+        setStatus(
+          error === 'missing-folder' ? t('mobile.folderMissing') : t('mobile.deliveryError'),
+        );
         attempt.current = null;
         return;
       }
@@ -91,9 +94,11 @@ function Composer({ id }: { id: string }) {
       setStatus(
         outcome === 'channel'
           ? t('mobile.channel')
-          : outcome === 'queued-offline'
-            ? t('mobile.queuedOffline')
-            : t('mobile.queued'),
+          : outcome === 'resumed'
+            ? t('mobile.resumed')
+            : outcome === 'queued-offline'
+              ? t('mobile.queuedOffline')
+              : t('mobile.queued'),
       );
       setText('');
       attempt.current = null;
@@ -106,17 +111,6 @@ function Composer({ id }: { id: string }) {
   }
   if (mode === 'loading') return <p className="mobile-note">{t('mobile.checkingInput')}</p>;
   if (mode === 'unavailable') return <p className="mobile-note">{t('mobile.unavailable')}</p>;
-  if (mode === 'channel-required')
-    return (
-      <details className="mobile-note mobile-channel-help">
-        <summary>{t('mobile.channelMissing')}</summary>
-        <p>{t('mobile.channelResumeHelp')}</p>
-        <code>mobile-claude --resume {id.replace(/^usage:/, '')}</code>
-        <a href={t('mobile.setupGuideUrl') + '#mobile-claude'} target="_blank" rel="noreferrer">
-          {t('mobile.channelGuide')}
-        </a>
-      </details>
-    );
   if (mode === 'read') return <p className="mobile-note">{t('mobile.readOnly')}</p>;
   return (
     <form
@@ -127,8 +121,18 @@ function Composer({ id }: { id: string }) {
       }}
     >
       <label htmlFor="prompt">
-        {mode === 'queue' && id.startsWith('usage:') ? t('mobile.resume') : t('mobile.prompt')}
+        {mode !== 'channel' && id.startsWith('usage:') ? t('mobile.resume') : t('mobile.prompt')}
       </label>
+      {mode === 'resume' && (
+        <details className="mobile-note mobile-channel-help">
+          <summary>{t('mobile.resumeNote')}</summary>
+          <p>{t('mobile.channelResumeHelp')}</p>
+          <code>mobile-claude --resume {id.replace(/^usage:/, '')}</code>
+          <a href={t('mobile.setupGuideUrl') + '#mobile-claude'} target="_blank" rel="noreferrer">
+            {t('mobile.channelGuide')}
+          </a>
+        </details>
+      )}
       <div className="mobile-input-row">
         <textarea
           id="prompt"
@@ -148,6 +152,12 @@ function Composer({ id }: { id: string }) {
   );
 }
 
+const withTimeout = <T,>(p: Promise<T>, ms = MOBILE_PUSH_TIMEOUT_MS) =>
+  Promise.race([
+    p,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms)),
+  ]);
+
 function PushButton({ device }: { device: Device }) {
   const [enabled, setEnabled] = useState(false);
   const [message, setMessage] = useState('');
@@ -165,32 +175,41 @@ function PushButton({ device }: { device: Device }) {
     setBusy(true);
     setMessage('');
     try {
-      if (!enabled && (await Notification.requestPermission()) !== 'granted') {
-        setMessage(t('mobile.permission'));
-        return;
+      if (!enabled) {
+        // An unanswered permission sheet or push registration must never leave the button stuck.
+        const permission = await withTimeout(Notification.requestPermission());
+        if (permission !== 'granted') {
+          setMessage(t('mobile.permission'));
+          return;
+        }
       }
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg?.active) {
-        setMessage(t('mobile.workerPending'));
-        return;
-      }
+      const reg = await withTimeout(navigator.serviceWorker.ready);
       const old = await reg.pushManager.getSubscription();
       if (enabled) {
         if (!(await post('push', { subscription: null })).ok) throw new Error();
         setEnabled(false);
+        setMessage(t('mobile.pushOffDone'));
         await old?.unsubscribe();
       } else {
         const sub =
           old ??
-          (await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: device.pushKey,
-          }));
-        if (!(await post('push', { subscription: sub.toJSON() })).ok) throw new Error();
+          (await withTimeout(
+            reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: device.pushKey,
+            }),
+          ));
+        const res = await post('push', { subscription: sub.toJSON() });
+        if (!res.ok) throw new Error();
         setEnabled(true);
+        setMessage((await res.json()).sent ? t('mobile.pushOnDone') : t('mobile.pushTestFailed'));
       }
-    } catch {
-      setMessage(t('mobile.pushError'));
+    } catch (err) {
+      setMessage(
+        err instanceof Error && err.message === 'timeout'
+          ? t('mobile.workerPending')
+          : t('mobile.pushError'),
+      );
     } finally {
       setBusy(false);
     }
@@ -339,7 +358,8 @@ export function Mobile() {
           <strong>Pixel Office</strong>
         )}
         <div className="mobile-header-actions">
-          {state === 'ready' && device && <PushButton device={device} />}
+          {state === 'ready' && detail && <div id="mobile-header-slot" />}
+          {state === 'ready' && device && !detail && <PushButton device={device} />}
           <MobileInstall />
         </div>
       </header>

@@ -184,15 +184,15 @@
     <p>If the QR code is missing, check that NetBird is connected on the PC, then choose <b>Reconnect</b>. If the page does not open after scanning, check the phone’s VPN connection. On managed networks, the phone needs access to TCP 47802 on the PC. <a href="https://docs.netbird.io/manage/access-control/manage-network-access">NetBird access policy guide</a></p>
     <p>If the PC’s NetBird address changes or its certificate is renewed, download the current certificate from the QR menu and install it on your phone.</p>
   </details>
-  <div id="mobile-claude"><h3>When a Claude session opens read-only</h3>
-    <p>A running Claude Code session needs the Pixel Office channel to accept mobile input. Once its current work is finished, close the existing conversation on the PC. In a terminal in the same project and user account, replace SESSION_UUID in the command below with the session ID shown on your phone.</p>
+  <div id="mobile-claude"><h3>To have the PC terminal window receive a Claude prompt</h3>
+    <p>A Claude prompt sent from your phone continues that session separately on the PC (<code>claude -p --resume</code>, in the session's own permission mode). The result continues in the phone's session detail, but a terminal window open on the PC does not see it. To have the open terminal window receive it directly, connect the Pixel Office channel. Once its current work is finished, close the existing conversation on the PC. In a terminal in the same project and user account, replace SESSION_UUID in the command below with the session ID shown on your phone.</p>
     <p>Windows PowerShell</p>
     <pre><code>&amp; "$env:ProgramFiles\PixelOffice\node.exe" "$env:ProgramFiles\PixelOffice\app\cli.js" mobile-claude --resume SESSION_UUID</code></pre>
     <p>macOS</p>
     <pre><code>"/Applications/Pixel Office.app/Contents/Resources/node" "/Applications/Pixel Office.app/Contents/Resources/app/cli.js" mobile-claude --resume SESSION_UUID</code></pre>
     <p>WSL</p>
     <pre><code>node "/mnt/c/Program Files/PixelOffice/app/cli.js" mobile-claude --resume SESSION_UUID</code></pre>
-    <p>These commands use the default installation paths. WSL needs Node.js and curl in the same distro as Claude. Your Claude Code account and organization must allow channels. The open session detail shows an input box when the channel connects. <a href="https://code.claude.com/docs/en/channels-reference">Claude Code channels reference</a></p>
+    <p>These commands use the default installation paths. WSL needs Node.js and curl in the same distro as Claude. Your Claude Code account and organization must allow channels. Once the channel connects, phone prompts go straight into that terminal window. <a href="https://code.claude.com/docs/en/channels-reference">Claude Code channels reference</a></p>
   </div>
 </section>
 

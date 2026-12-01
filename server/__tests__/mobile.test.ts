@@ -1,5 +1,5 @@
 import { generateKeyPairSync, randomUUID, X509Certificate } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { get as httpsGet } from 'node:https';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -315,6 +315,48 @@ it.skipIf(process.platform === 'win32')(
     await expect(prompts.send('paired', request, 'usage:' + id, 'different')).rejects.toThrow(
       'conflict',
     );
+  },
+);
+
+it.skipIf(process.platform === 'win32')(
+  'resumes a Claude session without a channel headless, in its folder and permission mode',
+  async () => {
+    const dir = temp();
+    const call = path.join(dir, 'calls');
+    writeFileSync(
+      path.join(dir, 'claude'),
+      '#!' +
+        process.execPath +
+        '\nconst fs=require("node:fs");fs.writeFileSync(process.env.PO_TEST_CALL, JSON.stringify({argv:process.argv.slice(2),cwd:process.cwd(),stdin:fs.readFileSync(0,"utf8")}));',
+      { mode: 0o700 },
+    );
+    vi.stubEnv('PO_TEST_CALL', call);
+    vi.stubEnv('PATH', dir + path.delimiter + process.env.PATH);
+    const id = randomUUID();
+    const file = path.join(dir, id + '.jsonl');
+    writeFileSync(
+      file,
+      JSON.stringify({ type: 'user', cwd: dir, permissionMode: 'acceptEdits' }) + '\n',
+    );
+    let working = false;
+    const prompts = new MobilePrompts(
+      (key) =>
+        key === id
+          ? { kind: 'main', provider: 'claude', file, title: '', folder: '', num: 1 }
+          : undefined,
+      () => working,
+      path.join(dir, 'log'),
+    );
+    expect(prompts.mode(id)).toBe('resume');
+    working = true;
+    await expect(prompts.send('paired', randomUUID(), id, 'hi')).rejects.toThrow('busy');
+    working = false;
+    expect(await prompts.send('paired', randomUUID(), id, '두 줄\n$HOME')).toBe('resumed');
+    expect(JSON.parse(readFileSync(call, 'utf8'))).toEqual({
+      argv: ['-p', '--resume', id, '--permission-mode', 'acceptEdits'],
+      cwd: realpathSync(dir),
+      stdin: '두 줄\n$HOME',
+    });
   },
 );
 

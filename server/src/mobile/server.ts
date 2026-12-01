@@ -131,8 +131,11 @@ export async function mobileServer(
   app.post('/api/push', (req, reply) => {
     const subscription = (req.body as { subscription?: unknown } | null)?.subscription;
     if (subscription !== null && !validSubscription(subscription)) return reply.code(400).send();
-    devices.subscribe(devices.identify(req.headers.cookie)!, subscription ?? undefined);
-    return { ok: true };
+    const device = devices.identify(req.headers.cookie)!;
+    devices.subscribe(device, subscription ?? undefined);
+    return subscription
+      ? devices.test(device, options.origin).then((sent) => ({ ok: true, sent }))
+      : { ok: true };
   });
   app.get('/api/prompt', (req) => ({
     mode: prompts.mode(String((req.query as { id?: string }).id ?? '')),
@@ -162,6 +165,7 @@ export async function mobileServer(
           'read-only',
           'missing-cli',
           'unsupported-account',
+          'missing-folder',
         ].includes(reason)
           ? reason
           : 'delivery-failed',

@@ -109,14 +109,18 @@ const MODE_RE = /"permissionMode":"(\w+)"/g;
 
 /** The last `permissionMode` value before byte `end` (searched back in TAIL_BYTES chunks, at most
  *  PERMISSION_MODE_SCAN_BYTES), or null. */
-async function lastPermissionMode(file: string, end: number): Promise<string | null> {
+const lastPermissionMode = (file: string, end: number) => lastMatch(file, end, MODE_RE);
+
+/** Group 1 of the last match of global `re` before byte `end`, searched back like
+ *  lastPermissionMode, or null. */
+export async function lastMatch(file: string, end: number, re: RegExp): Promise<string | null> {
   const fh = await open(file, 'r');
   try {
     const stop = Math.max(0, end - PERMISSION_MODE_SCAN_BYTES);
     for (let to = end; to > stop; to -= TAIL_BYTES) {
       // Overlap a little so a match cut by the chunk edge is still found.
       const chunk = (await readRange(fh, Math.max(stop, to - TAIL_BYTES), to + 64)).toString();
-      const all = [...chunk.matchAll(MODE_RE)];
+      const all = [...chunk.matchAll(re)];
       if (all.length) return all[all.length - 1][1];
     }
     return null;

@@ -1,11 +1,14 @@
-import { execFile } from 'node:child_process';
+import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { closeSync, existsSync, openSync, statSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 
+import { LAYOUT_FILE_DIR } from '../constants.js';
 import { domainOf } from '../lan/liveness.js';
-import type { TranscriptSource } from '../lan/scanner.js';
+import { lastMatch, type TranscriptSource } from '../lan/scanner.js';
 import { channelAddress, uuid } from './claudeChannel.js';
 
 const run = promisify(execFile);
@@ -26,11 +29,79 @@ function target(lookup: Lookup, id: string) {
   if (domain !== 'local' && !wslHome) return;
   if (source.provider === 'claude') {
     const channel = channelAddress(key, wslHome?.[1]);
-    return channel
-      ? { mode: 'channel' as const, channel, domain }
-      : { mode: 'channel-required' as const };
+    if (channel) return { mode: 'channel' as const, channel, domain };
   }
-  return { mode: 'queue' as const, key, domain, user: wslHome?.[2] };
+  const rest = { key, domain, user: wslHome?.[2], file: source.file };
+  return source.provider === 'claude'
+    ? { mode: 'resume' as const, ...rest }
+    : { mode: 'queue' as const, ...rest };
+}
+type Target = NonNullable<ReturnType<typeof target>>;
+
+// Claude's own permission modes; anything else in a transcript is not passed on.
+const CLAUDE_MODES = new Set([
+  'default',
+  'acceptEdits',
+  'plan',
+  'bypassPermissions',
+  'auto',
+  'dontAsk',
+]);
+const MODE_RE = /"permissionMode":"(\w+)"/g;
+const CWD_RE = /"cwd":"((?:[^"\\]|\\.)*)"/g;
+const LOG_MAX_BYTES = 1 << 20;
+const EARLY_EXIT_MS = 3000;
+// Runs the CLI as the distro's default account, only for that account's own transcripts.
+const WSL_SCRIPT =
+  'test "$(id -un)" = "$1" || exit 1; c=$2; shift 2; PATH="$HOME/.local/bin:$PATH"; ' +
+  'if ! command -v "$c" >/dev/null && [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh"; fi; exec "$c" "$@"';
+const JS_ENTRY = {
+  codex: 'node_modules/@openai/codex/bin/codex.js',
+  claude: 'node_modules/@anthropic-ai/claude-code/cli.js',
+};
+
+/** The CLI to run for `t`: inside its WSL distro, or this OS's install (npm's Windows launcher
+ *  is a .cmd file, so its JS entry is run directly, without cmd.exe). */
+function cli(
+  name: 'codex' | 'claude',
+  t: Exclude<Target, { mode: 'channel' }>,
+  args: string[],
+  cwd?: string,
+) {
+  if (t.domain !== 'local') {
+    if (!t.user) throw new Error('unsupported-account');
+    const at = cwd ? ['--cd', cwd] : [];
+    return {
+      command: 'wsl.exe',
+      args: [
+        '-d',
+        t.domain,
+        ...at,
+        '--exec',
+        'bash',
+        '-lc',
+        WSL_SCRIPT,
+        'pixel-office',
+        t.user,
+        name,
+        ...args,
+      ],
+    };
+  }
+  const dirs = [
+    ...(process.env.PATH ?? '').split(path.delimiter),
+    path.join(homedir(), '.local', 'bin'),
+  ];
+  if (process.platform === 'win32') {
+    const exe = dirs.map((d) => path.join(d, name + '.exe')).find((f) => existsSync(f));
+    if (exe) return { command: exe, args };
+    const js = dirs.map((d) => path.join(d, JS_ENTRY[name])).find((f) => existsSync(f));
+    if (js) return { command: process.execPath, args: [js, ...args] };
+    throw new Error('missing-cli');
+  }
+  // A login agent's PATH is minimal: fall back to the native installer's ~/.local/bin.
+  const found = dirs.map((d) => path.join(d, name)).find((f) => existsSync(f));
+  return { command: found ?? name, args };
 }
 
 export class MobilePrompts {
@@ -40,7 +111,14 @@ export class MobilePrompts {
     { id: string; text: string; result: Promise<string>; at: number }
   >();
   private busy = new Set<string>();
-  constructor(private lookup: Lookup) {}
+  /** Headless Claude runs still working, per session: one at a time. */
+  private running = new Map<string, ChildProcess>();
+  constructor(
+    private lookup: Lookup,
+    /** The session is mid-turn on the PC (a second agent must not work beside it). */
+    private working: (session: string) => boolean = () => false,
+    private logFile = path.join(homedir(), LAYOUT_FILE_DIR, 'mobile-claude.log'),
+  ) {}
   mode(id: string) {
     return target(this.lookup, id)?.mode ?? 'read';
   }
@@ -53,18 +131,21 @@ export class MobilePrompts {
       return old.result;
     }
     const t = target(this.lookup, id);
-    if (!t || t.mode === 'channel-required') throw new Error('read-only');
+    if (!t) throw new Error('read-only');
     const session = id.replace(/^usage:/, '');
-    if (this.busy.has(session) || this.receipts.size >= 256) throw new Error('busy');
+    if (
+      this.busy.has(session) ||
+      this.running.has(session) ||
+      (t.mode === 'resume' && this.working(session)) ||
+      this.receipts.size >= 256
+    )
+      throw new Error('busy');
     this.busy.add(session);
     const result = this.deliver(t, text).finally(() => this.busy.delete(session));
     this.receipts.set(key, { id, text, result, at: Date.now() });
     return result;
   }
-  private async deliver(
-    t: Exclude<NonNullable<ReturnType<typeof target>>, { mode: 'channel-required' }>,
-    text: string,
-  ) {
+  private async deliver(t: Target, text: string) {
     if (t.mode === 'channel') {
       const { port, token } = t.channel;
       const base = 'http://127.0.0.1:' + port.toString();
@@ -113,36 +194,14 @@ export class MobilePrompts {
       }
       return 'channel';
     }
-    let command = 'codex';
-    let args = ['queue', '--thread', t.key, '--resume', '--message=' + text];
-    if (t.domain !== 'local') {
-      // Execute in the distro's default account, only for that account's own transcripts.
-      if (!t.user) throw new Error('unsupported-account');
-      command = 'wsl.exe';
-      args = [
-        '-d',
-        t.domain,
-        '--exec',
-        'bash',
-        '-lc',
-        'test "$(id -un)" = "$1" || exit 1; shift; if ! command -v codex >/dev/null && [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh"; fi; exec codex "$@"',
-        'pixel-office',
-        t.user,
-        ...args,
-      ];
-    } else if (process.platform === 'win32') {
-      // npm's Windows launcher is a .cmd file. Invoke its JS entry directly, without cmd.exe.
-      const dirs = (process.env.PATH ?? '').split(path.delimiter);
-      const exe = dirs.map((d) => path.join(d, 'codex.exe')).find((f) => existsSync(f));
-      const js = dirs
-        .map((d) => path.join(d, 'node_modules/@openai/codex/bin/codex.js'))
-        .find((f) => existsSync(f));
-      if (exe) command = exe;
-      else if (js) {
-        command = process.execPath;
-        args.unshift(js);
-      } else throw new Error('missing-cli');
-    }
+    if (t.mode === 'resume') return this.resume(t, text);
+    const { command, args } = cli('codex', t, [
+      'queue',
+      '--thread',
+      t.key,
+      '--resume',
+      '--message=' + text,
+    ]);
     const { stdout, stderr } = await run(command, args, {
       timeout: 20000,
       maxBuffer: 65536,
@@ -152,5 +211,51 @@ export class MobilePrompts {
     return /warn.*resum|resum.*fail|failed to (wake|start)/i.test(stdout + stderr)
       ? 'queued-offline'
       : 'queued';
+  }
+  /** A Claude session without a channel: `claude -p --resume` in the session's folder, with the
+   *  session's own permission mode, appends the turn to the same transcript (the phone follows
+   *  it there). A terminal still showing the session does not see this turn. */
+  private async resume(t: Extract<Target, { mode: 'resume' }>, text: string) {
+    const end = (await stat(t.file)).size;
+    const [cwd, mode] = await Promise.all([
+      lastMatch(t.file, end, CWD_RE),
+      lastMatch(t.file, end, MODE_RE),
+    ]);
+    const dir = cwd && (JSON.parse('"' + cwd + '"') as string);
+    if (!dir || (t.domain === 'local' && !existsSync(dir))) throw new Error('missing-folder');
+    const args = ['-p', '--resume', t.key];
+    if (mode && CLAUDE_MODES.has(mode)) args.push('--permission-mode', mode);
+    const c = cli('claude', t, args, dir);
+    let log: number;
+    try {
+      log = openSync(this.logFile, statSync(this.logFile).size > LOG_MAX_BYTES ? 'w' : 'a', 0o600);
+    } catch {
+      log = openSync(this.logFile, 'a', 0o600);
+    }
+    let child: ChildProcess;
+    try {
+      child = spawn(c.command, c.args, {
+        cwd: t.domain === 'local' ? dir : undefined,
+        stdio: ['pipe', log, log],
+        windowsHide: true,
+      });
+    } finally {
+      closeSync(log);
+    }
+    this.running.set(t.key, child);
+    const done = new Promise<number>((resolve) => {
+      child.once('error', () => resolve(-1));
+      child.once('exit', (code) => resolve(code ?? 1));
+    }).finally(() => this.running.delete(t.key));
+    child.stdin?.on('error', () => {});
+    child.stdin?.end(text);
+    // A missing CLI, a bad flag or an unknown session fails at once; a turn runs on in the background.
+    const early = await Promise.race([
+      done,
+      new Promise<null>((resolve) => setTimeout(resolve, EARLY_EXIT_MS, null).unref()),
+    ]);
+    if (early === -1) throw new Error('missing-cli');
+    if (early !== null && early !== 0) throw new Error('delivery-failed');
+    return 'resumed';
   }
 }
