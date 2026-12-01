@@ -200,7 +200,8 @@ function ttl(s: SessionState): number {
 // ponytail: 폴링 기반, WSL 9P 위 수천 파일에서 느리면 루트별 간격 조정
 export class Scanner {
   private files = new Map<string, Tracked>();
-  onTurnDone?: (id: string, label: string, completedAt: number) => void;
+  /** A main turn ended; `reply` = its last reply text (clipped), LOCAL ONLY (the phone's alert). */
+  onTurnDone?: (id: string, label: string, completedAt: number, reply: string) => void;
   readonly observedSince: number;
   private readonly notifiedAt = new Map<string, number>();
   /** Per file: the burn tier shown and when the rate last reached it (HEAT_BURN_HOLD_MS). */
@@ -754,6 +755,7 @@ export class Scanner {
             t.s.id,
             (t.s.provider === 'codex' ? 'Codex #' : 'Claude #') + t.s.num.toString(),
             finished,
+            t.s.reason,
           );
         }
         noteAct(t.s);

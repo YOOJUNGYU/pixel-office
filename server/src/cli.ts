@@ -61,7 +61,7 @@ import {
 import { UsageIndex, usageTranscriptSource } from './lan/usage.js';
 import { launchMobileClaude, runChannel } from './mobile/claudeChannel.js';
 import { desktopEnrollment, setupDesktopEnrollment } from './mobile/desktopEnrollment.js';
-import { MobileDevices } from './mobile/devices.js';
+import { MobileDevices, type PhoneNote } from './mobile/devices.js';
 import { autoTlsFile, netbirdAddress, peerIdentity } from './mobile/netbird.js';
 import { MobilePrompts } from './mobile/prompts.js';
 import type { MobileOptions } from './mobile/server.js';
@@ -260,8 +260,10 @@ export async function main(boot = true): Promise<void> {
       port,
       devices,
       prompts: new MobilePrompts((id) => sources.transcriptOf(id), {
-        working: (id) =>
-          scanner.views().some((v) => v.id === id && (v.act !== 'idle' || v.permission)),
+        state: (id) => {
+          const v = scanner.views().find((x) => x.id === id);
+          return v && (v.permission ? 'waiting' : v.act === 'idle' ? 'idle' : 'working');
+        },
         recent: () => usage.recentMains(),
       }),
       snapshot: () => ({
@@ -271,13 +273,20 @@ export async function main(boot = true): Promise<void> {
       }),
     };
   };
-  function notifyPhone(kind: 'done' | 'waiting', id: string, label: string, key: string) {
+  function notifyPhone(
+    kind: 'done' | 'waiting',
+    id: string,
+    label: string,
+    key: string,
+    note: PhoneNote,
+  ) {
     if (devices)
       void devices
-        .notify(kind, id, label, key, pushOrigin)
+        .notify(kind, id, label, key, pushOrigin, note)
         .catch((err) => console.error('[Pixel Office] mobile notification:', err));
   }
-  scanner.onTurnDone = (id, label, at) => notifyPhone('done', id, label, String(at));
+  scanner.onTurnDone = (id, label, at, reply) =>
+    notifyPhone('done', id, label, String(at), { ...scanner.info(id), detail: reply });
   const pins = new KnownPeers();
   const udpPort = Number(process.env[UDP_PORT_ENV]) || LAN_UDP_PORT;
   const udpTargets = process.env[UDP_TARGETS_ENV]?.split(',').filter(Boolean);
@@ -475,7 +484,7 @@ export async function main(boot = true): Promise<void> {
         },
       },
       tray,
-      (id, label, key) => notifyPhone('waiting', id, label, key),
+      (id, label, key, note) => notifyPhone('waiting', id, label, key, note),
     );
     setInterval(() => {
       void (async () => {

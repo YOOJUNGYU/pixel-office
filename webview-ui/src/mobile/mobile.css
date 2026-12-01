@@ -279,3 +279,23 @@
   background: var(--color-btn-bg);
   color: var(--color-text);
 }
+.mobile-approval {
+  display: grid;
+  gap: 6px;
+  margin: 8px 12px 0;
+  padding: 10px;
+  border: 2px solid var(--transcript-status-waiting);
+}
+.mobile-approval pre {
+  max-height: 20dvh;
+  overflow: auto;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mobile-approval button {
+  flex: 1;
+  min-height: 40px;
+  background: var(--color-btn-bg);
+  color: var(--color-text);
+}

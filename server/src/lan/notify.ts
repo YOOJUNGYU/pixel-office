@@ -227,7 +227,12 @@ export class Notifier {
       settings(): NotifySettings;
     },
     private readonly out: { lang: NotifyLang; notify(body: string): boolean },
-    private readonly onWaiting?: (id: string, label: string, key: string) => void,
+    private readonly onWaiting?: (
+      id: string,
+      label: string,
+      key: string,
+      note: { title?: string; folder?: string; detail?: string },
+    ) => void,
   ) {
     this.agents = new AgentWatcher(src.local.observedSince);
   }
@@ -243,7 +248,11 @@ export class Notifier {
     if (change.joined.length + change.left.length + events.length === 0) return;
     for (const event of events)
       if (event.kind === 'waiting')
-        this.onWaiting?.(event.id, event.label, event.requestKey ?? String(now));
+        this.onWaiting?.(event.id, event.label, event.requestKey ?? String(now), {
+          title: event.title,
+          folder: event.folder,
+          detail: event.context,
+        });
     const { lang } = this.out;
     const settings = this.src.settings();
     for (const body of settings.presence ? presenceText(lang, change) : []) this.send(body);

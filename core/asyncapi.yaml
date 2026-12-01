@@ -898,6 +898,16 @@ components:
             $ref: '#/components/schemas/UsageTopSession'
         more:
           type: boolean
+        after:
+          description: The findSessions cursor this page continues from.
+          type: string
+          maxLength: 80
+        next:
+          description: >-
+            Full-text search stopped at its page budget: pass as `after` for
+            the next page (`<lastTs ms>:<key>` of the last session read).
+          type: string
+          maxLength: 80
 
     UsageLoaded:
       description: >-
@@ -2228,6 +2238,12 @@ components:
           maxLength: 100
         body:
           type: boolean
+        after:
+          description: >-
+            Full-text search only: continue after this cursor (a previous
+            sessionsFound's `next`), i.e. with older sessions.
+          type: string
+          maxLength: 80
 
     CloseUsage:
       description: >-

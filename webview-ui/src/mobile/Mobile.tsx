@@ -32,7 +32,9 @@ function back() {
 
 function Composer({ id }: { id: string }) {
   const [mode, setMode] = useState('loading');
+  const [pc, setPc] = useState<{ state?: string; requests?: Approval[] }>({});
   const [text, setText] = useState('');
+  const [tick, setTick] = useState(0);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const attempt = useRef<{ text: string; request: string } | null>(null);
@@ -49,8 +51,11 @@ function Composer({ id }: { id: string }) {
           signal: controller.signal,
         });
         if (!r.ok) throw new Error();
-        const next = (await r.json()).mode;
-        if (!controller.signal.aborted) setMode(next);
+        const { mode: next, state, requests } = await r.json();
+        if (!controller.signal.aborted) {
+          setMode(next);
+          setPc({ state, requests });
+        }
       } catch {
         if (!controller.signal.aborted) setMode((old) => (old === 'loading' ? 'unavailable' : old));
       } finally {
@@ -65,7 +70,7 @@ function Composer({ id }: { id: string }) {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [id]);
+  }, [id, tick]);
   const sending = useRef(false);
   async function send() {
     if (sending.current || !text.trim()) return;
@@ -113,43 +118,121 @@ function Composer({ id }: { id: string }) {
   if (mode === 'loading') return <p className="mobile-note">{t('mobile.checkingInput')}</p>;
   if (mode === 'unavailable') return <p className="mobile-note">{t('mobile.unavailable')}</p>;
   if (mode === 'read') return <p className="mobile-note">{t('mobile.readOnly')}</p>;
+  const requests = pc.requests ?? [];
+  // A resumed run must not start beside a turn the PC is still in (the server refuses it too).
+  const held = mode === 'resume' && (pc.state === 'working' || pc.state === 'waiting');
   return (
-    <form
-      className="mobile-composer"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void send();
-      }}
-    >
-      <label htmlFor="prompt">
-        {mode !== 'channel' && id.startsWith('usage:') ? t('mobile.resume') : t('mobile.prompt')}
-      </label>
-      {mode === 'resume' && (
-        <details className="mobile-note mobile-channel-help">
-          <summary>{t('mobile.resumeNote')}</summary>
-          <p>{t('mobile.channelResumeHelp')}</p>
-          <code>mobile-claude --resume {id.replace(/^usage:/, '')}</code>
-          <a href={t('mobile.setupGuideUrl') + '#mobile-claude'} target="_blank" rel="noreferrer">
-            {t('mobile.channelGuide')}
-          </a>
-        </details>
-      )}
-      <div className="mobile-input-row">
-        <textarea
-          id="prompt"
-          value={text}
-          maxLength={6000}
-          disabled={busy}
-          onChange={(e) => setText(e.target.value)}
-          rows={2}
-          placeholder={t('mobile.placeholder')}
+    <>
+      {requests.map((r) => (
+        <ApprovalCard
+          key={r.request_id}
+          id={id}
+          r={r}
+          onDone={(msg) => {
+            setStatus(msg);
+            setTick((n) => n + 1);
+          }}
         />
-        <button disabled={busy || !text.trim()}>
-          {busy ? t('mobile.sending') : t('mobile.send')}
+      ))}
+      {pc.state === 'waiting' && !requests.length && (
+        <p className="mobile-note" role="status">
+          {t(mode === 'channel' ? 'mobile.waitingPcQuestion' : 'mobile.waitingPc')}
+        </p>
+      )}
+      {pc.state === 'working' && mode === 'resume' && (
+        <p className="mobile-note" role="status">
+          {t('mobile.workingPc')}
+        </p>
+      )}
+      <form
+        className="mobile-composer"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+      >
+        <label htmlFor="prompt">
+          {mode !== 'channel' && id.startsWith('usage:') ? t('mobile.resume') : t('mobile.prompt')}
+        </label>
+        {mode === 'resume' && (
+          <details className="mobile-note mobile-channel-help">
+            <summary>{t('mobile.resumeNote')}</summary>
+            <p>{t('mobile.channelResumeHelp')}</p>
+            <code>mobile-claude --resume {id.replace(/^usage:/, '')}</code>
+            <a href={t('mobile.setupGuideUrl') + '#mobile-claude'} target="_blank" rel="noreferrer">
+              {t('mobile.channelGuide')}
+            </a>
+          </details>
+        )}
+        <div className="mobile-input-row">
+          <textarea
+            id="prompt"
+            value={text}
+            maxLength={6000}
+            disabled={busy}
+            onChange={(e) => setText(e.target.value)}
+            rows={2}
+            placeholder={t('mobile.placeholder')}
+          />
+          <button disabled={busy || held || !text.trim()}>
+            {busy ? t('mobile.sending') : t('mobile.send')}
+          </button>
+        </div>
+        {status && <p role="status">{status}</p>}
+      </form>
+    </>
+  );
+}
+
+interface Approval {
+  request_id: string;
+  tool_name: string;
+  description: string;
+  input_preview: string;
+}
+
+/** A tool approval Claude relayed through the session's channel: allow or deny from the phone. */
+function ApprovalCard({
+  id,
+  r,
+  onDone,
+}: {
+  id: string;
+  r: Approval;
+  onDone: (msg: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  async function decide(behavior: 'allow' | 'deny') {
+    setBusy(true);
+    try {
+      const res = await post('permission', { id, request: r.request_id, behavior });
+      onDone(
+        res.ok
+          ? t(behavior === 'allow' ? 'mobile.allowed' : 'mobile.denied')
+          : t('mobile.approvalGone'),
+      );
+    } catch {
+      onDone(t('mobile.noResponse'));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="mobile-approval" aria-label={t('mobile.approvalTitle')}>
+      <strong>
+        {t('mobile.approvalTitle')} · {r.tool_name}
+      </strong>
+      {r.description && <p>{r.description}</p>}
+      {r.input_preview && <pre>{r.input_preview}</pre>}
+      <div className="mobile-input-row">
+        <button type="button" disabled={busy} onClick={() => void decide('deny')}>
+          {t('mobile.deny')}
+        </button>
+        <button type="button" disabled={busy} onClick={() => void decide('allow')}>
+          {t('mobile.allow')}
         </button>
       </div>
-      {status && <p role="status">{status}</p>}
-    </form>
+    </section>
   );
 }
 

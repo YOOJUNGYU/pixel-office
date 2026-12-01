@@ -1,5 +1,13 @@
+import { spawn } from 'node:child_process';
 import { generateKeyPairSync, randomUUID, X509Certificate } from 'node:crypto';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { get as httpsGet } from 'node:https';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -260,12 +268,19 @@ it('delivers encrypted completion payloads only to subscribed phones and expires
   const send = vi
     .mocked(webpush.sendNotification)
     .mockResolvedValue({ statusCode: 201, headers: {}, body: '' });
-  await devices.notify('waiting', 'test', 'Claude #1', 'question-1', 'https://office.example.org');
+  await devices.notify('waiting', 'test', 'Claude #1', 'question-1', 'https://office.example.org', {
+    title: '로그인 버그 수정',
+    folder: 'app',
+    detail: 'x'.repeat(500),
+  });
   const wait = JSON.parse(String(send.mock.calls[0][1]));
+  expect(wait.detail).toHaveLength(180);
   expect(wait).toMatchObject({
     kind: 'waiting',
     id: 'test',
     label: 'Claude #1',
+    title: '로그인 버그 수정',
+    folder: 'app',
     eventId: expect.stringMatching(/^[a-f0-9]{64}$/),
   });
   send.mockRejectedValue({ statusCode: 410 });
@@ -345,7 +360,7 @@ it.skipIf(process.platform === 'win32')(
           ? { kind: 'main', provider: 'claude', file, title: '', folder: '', num: 1 }
           : undefined,
       {
-        working: () => working,
+        state: () => (working ? 'working' : 'idle'),
         recent: () => [{ file, provider: 'claude' }],
         logFile: path.join(dir, 'log'),
       },
@@ -482,3 +497,73 @@ it('serves a separate phone shell, authenticates reads, restricts origin and rou
     await app.close();
   }
 });
+
+// The bundled channel (dist/cli.js mobile-channel), as Claude Code drives it over stdio.
+const CHANNEL_BUNDLE = path.join(__dirname, '../../dist/cli.js');
+it.skipIf(!existsSync(CHANNEL_BUNDLE) || process.platform === 'win32')(
+  'relays a tool approval through the channel: listed with the token only, answered once',
+  async () => {
+    const home = temp();
+    const id = randomUUID();
+    const child = spawn(process.execPath, [CHANNEL_BUNDLE, 'mobile-channel', id], {
+      env: { ...process.env, HOME: home },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    const lines: string[] = [];
+    child.stdout.setEncoding('utf8').on('data', (d: string) => lines.push(...d.split('\n')));
+    const send = (msg: unknown) => child.stdin.write(JSON.stringify(msg) + '\n');
+    try {
+      send({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2025-06-18' },
+      });
+      send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+      send({
+        jsonrpc: '2.0',
+        method: 'notifications/claude/channel/permission_request',
+        params: {
+          request_id: 'abcde',
+          tool_name: 'Bash',
+          description: 'List files',
+          input_preview: '{"command":"ls"}',
+        },
+      });
+      const file = path.join(home, '.pixel-office', 'channels', id + '.json');
+      await vi.waitFor(() => expect(existsSync(file)).toBe(true), { timeout: 5000 });
+      expect(lines.join('')).toContain('claude/channel/permission');
+      const { port, token } = JSON.parse(readFileSync(file, 'utf8'));
+      const url = `http://127.0.0.1:${String(port)}/permission`;
+      const auth = { authorization: 'Bearer ' + token };
+      expect((await fetch(url)).status).toBe(403);
+      await vi.waitFor(async () =>
+        expect(await (await fetch(url, { headers: auth })).json()).toEqual([
+          {
+            request_id: 'abcde',
+            tool_name: 'Bash',
+            description: 'List files',
+            input_preview: '{"command":"ls"}',
+          },
+        ]),
+      );
+      const answer = (behavior: string) =>
+        fetch(url, {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ request_id: 'abcde', behavior }),
+        });
+      expect((await answer('allow')).status).toBe(204);
+      expect((await answer('allow')).status).toBe(409);
+      await vi.waitFor(() =>
+        expect(lines.map((l) => (l ? JSON.parse(l) : null))).toContainEqual({
+          jsonrpc: '2.0',
+          method: 'notifications/claude/channel/permission',
+          params: { request_id: 'abcde', behavior: 'allow' },
+        }),
+      );
+    } finally {
+      child.kill();
+    }
+  },
+);

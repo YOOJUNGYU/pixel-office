@@ -678,6 +678,8 @@ export interface SessionsFound {
   body: boolean;
   sessions: UsageTopSession[];
   more: boolean;
+  after?: string;
+  next?: string;
 }
 
 export interface WebviewReady {
@@ -835,6 +837,7 @@ export interface FindSessions {
   type: 'findSessions';
   q: string;
   body?: boolean;
+  after?: string;
 }
 
 export interface RelayKick {

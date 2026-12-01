@@ -10,7 +10,7 @@ import type { Provider } from '../../../core/src/lan.js';
 import { LAYOUT_FILE_DIR } from '../constants.js';
 import { domainOf } from '../lan/liveness.js';
 import { lastMatch, type TranscriptSource } from '../lan/scanner.js';
-import { channelAddress, uuid } from './claudeChannel.js';
+import { channelAddress, type PermissionRequest, uuid } from './claudeChannel.js';
 
 const run = promisify(execFile);
 type Lookup = (id: string) => TranscriptSource | undefined;
@@ -115,6 +115,63 @@ function cli(name: Provider, t: Place, args: string[], cwd?: string) {
   return { command: found ?? name, args };
 }
 
+type ChannelTarget = Extract<Target, { mode: 'channel' }>;
+/** One authenticated call to a session's channel. The listener must first prove it holds the
+ *  token (HMAC of a fresh challenge), so a process that took over the port never sees it. WSL
+ *  distributions may use a separate loopback network: curl runs in the channel's distro, the
+ *  body travels on stdin and is never interpreted by a shell. */
+async function channelCall(t: ChannelTarget, route: '/' | '/permission', body?: string) {
+  const { port, token } = t.channel;
+  const base = 'http://127.0.0.1:' + port.toString();
+  const challenge = '/challenge/' + randomBytes(16).toString('hex');
+  const proof = createHmac('sha256', token).update(challenge).digest('hex');
+  if (t.domain === 'local') {
+    const opts = { signal: AbortSignal.timeout(5000), redirect: 'error' as const };
+    const check = await fetch(base + challenge, opts);
+    if (!check.ok || (await check.text()) !== proof) throw new Error('channel-offline');
+    const res = await fetch(base + route, {
+      ...opts,
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { authorization: 'Bearer ' + token },
+      body,
+    });
+    if (!res.ok) throw new Error('channel-offline');
+    return res.text();
+  }
+  const args = [
+    '-d',
+    t.domain,
+    '--exec',
+    'curl',
+    '--noproxy',
+    '*',
+    '--fail',
+    '--silent',
+    '--max-time',
+    '5',
+  ];
+  const check = await run('wsl.exe', [...args, base + challenge], {
+    windowsHide: true,
+    timeout: 6000,
+    maxBuffer: 512,
+  });
+  if (check.stdout !== proof) throw new Error('channel-offline');
+  const call = run(
+    'wsl.exe',
+    [
+      ...args,
+      '-H',
+      'Authorization: Bearer ' + token,
+      ...(body === undefined ? [] : ['--data-binary', '@-']),
+      base + route,
+    ],
+    { windowsHide: true, timeout: 6000, maxBuffer: 65536 },
+  );
+  call.child.stdin?.on('error', () => {});
+  call.child.stdin?.end(body ?? '');
+  return (await call).stdout;
+}
+
 export class MobilePrompts {
   // Keep a receipt across socket reconnects and rapid double-submits, scoped to this device.
   private receipts = new Map<
@@ -129,15 +186,46 @@ export class MobilePrompts {
   constructor(
     private lookup: Lookup,
     private opts: {
-      /** The session is mid-turn on the PC (a second agent must not work beside it). */
-      working?: (session: string) => boolean;
+      /** The session's live state on the PC (none = no agent shows it). A busy one never gets a
+       *  second agent beside it. */
+      state?: (session: string) => 'working' | 'waiting' | 'idle' | undefined;
       /** Main transcripts of recent sessions, newest first. */
       recent?: () => { file: string; provider: Provider }[];
       logFile?: string;
     } = {},
   ) {}
+  private busyOnPc(session: string) {
+    const s = this.opts.state?.(session);
+    return s === 'working' || s === 'waiting';
+  }
+  /** What the phone's composer shows for a session. */
+  async status(id: string) {
+    const mode = target(this.lookup, id)?.mode ?? 'read';
+    const state = this.opts.state?.(id.replace(/^usage:/, ''));
+    return {
+      mode,
+      ...(state && { state }),
+      ...(state === 'waiting' && { requests: await this.requests(id) }),
+    };
+  }
   mode(id: string) {
     return target(this.lookup, id)?.mode ?? 'read';
+  }
+  /** Tool approvals the session's channel relayed and still waits on (none without a channel). */
+  async requests(id: string): Promise<PermissionRequest[]> {
+    const t = target(this.lookup, id);
+    if (t?.mode !== 'channel') return [];
+    try {
+      const list: unknown = JSON.parse(await channelCall(t, '/permission'));
+      return Array.isArray(list) ? (list as PermissionRequest[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  async decide(id: string, requestId: string, behavior: 'allow' | 'deny') {
+    const t = target(this.lookup, id);
+    if (t?.mode !== 'channel') throw new Error('read-only');
+    await channelCall(t, '/permission', JSON.stringify({ request_id: requestId, behavior }));
   }
   async send(device: string, request: string, id: string, text: string) {
     const key = device + request;
@@ -153,7 +241,7 @@ export class MobilePrompts {
     if (
       this.busy.has(session) ||
       this.running.has(session) ||
-      (t.mode === 'resume' && !!this.opts.working?.(session)) ||
+      (t.mode === 'resume' && this.busyOnPc(session)) ||
       this.receipts.size >= 256
     )
       throw new Error('busy');
@@ -164,51 +252,7 @@ export class MobilePrompts {
   }
   private async deliver(t: Target, text: string) {
     if (t.mode === 'channel') {
-      const { port, token } = t.channel;
-      const base = 'http://127.0.0.1:' + port.toString();
-      const challenge = '/challenge/' + randomBytes(16).toString('hex');
-      const proof = createHmac('sha256', token).update(challenge).digest('hex');
-      if (t.domain === 'local') {
-        const opts = { signal: AbortSignal.timeout(5000), redirect: 'error' as const };
-        const check = await fetch(base + challenge, opts);
-        if (!check.ok || (await check.text()) !== proof) throw new Error('channel-offline');
-        const res = await fetch(base, {
-          ...opts,
-          method: 'POST',
-          headers: { authorization: 'Bearer ' + token },
-          body: text,
-        });
-        if (!res.ok) throw new Error('channel-offline');
-      } else {
-        // WSL distributions may use a separate loopback network. Run curl in the channel's
-        // distro; the prompt travels on stdin and is never interpreted by a shell.
-        const args = [
-          '-d',
-          t.domain,
-          '--exec',
-          'curl',
-          '--noproxy',
-          '*',
-          '--fail',
-          '--silent',
-          '--max-time',
-          '5',
-        ];
-        const check = await run('wsl.exe', [...args, base + challenge], {
-          windowsHide: true,
-          timeout: 6000,
-          maxBuffer: 512,
-        });
-        if (check.stdout !== proof) throw new Error('channel-offline');
-        const deliver = run(
-          'wsl.exe',
-          [...args, '-H', 'Authorization: Bearer ' + token, '--data-binary', '@-', base],
-          { windowsHide: true, timeout: 6000 },
-        );
-        deliver.child.stdin?.on('error', () => {});
-        deliver.child.stdin?.end(text);
-        await deliver;
-      }
+      await channelCall(t, '/', text);
       return 'channel';
     }
     if (t.mode === 'resume') return this.resume(t, text);

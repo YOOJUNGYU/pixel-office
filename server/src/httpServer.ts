@@ -209,11 +209,13 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     const body = msg.body === true;
     const seq = ++searchSeq;
     searches.set(socket, seq);
-    const reply = (r: { sessions: unknown[]; more: boolean }) =>
-      safeSend(socket, { type: 'sessionsFound', q, body, ...r });
+    const after =
+      body && typeof msg.after === 'string' && msg.after.length <= 80 ? msg.after : undefined;
+    const reply = (r: { sessions: unknown[]; more: boolean; next?: string }) =>
+      safeSend(socket, { type: 'sessionsFound', q, body, ...(after && { after }), ...r });
     if (!body) return reply(usage.find(q));
     usage
-      .search(q, () => searches.get(socket) !== seq)
+      .search(q, () => searches.get(socket) !== seq, after)
       .then((r) => {
         if (searches.get(socket) === seq) reply(r);
       })

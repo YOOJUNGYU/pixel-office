@@ -21,6 +21,16 @@ interface State {
   devices: Record<string, Device>;
 }
 
+/** What a phone alert says about the session (LOCAL session info: the phone is this PC's own). */
+export interface PhoneNote {
+  title?: string;
+  folder?: string;
+  detail?: string;
+}
+const clip = (s: string | undefined, n: number) => {
+  const flat = (s ?? '').replace(/\s+/g, ' ').trim();
+  return [...flat].length > n ? [...flat].slice(0, n - 1).join('') + '…' : flat || undefined;
+};
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
 /** One file per installation, replaced atomically. Only hashes of phone credentials are stored. */
@@ -151,9 +161,25 @@ export class MobileDevices {
     devices[id] = { ...devices[id], subscription };
     this.save({ ...this.state, devices });
   }
-  async notify(kind: 'done' | 'waiting', id: string, label: string, key: string, subject: string) {
+  async notify(
+    kind: 'done' | 'waiting',
+    id: string,
+    label: string,
+    key: string,
+    subject: string,
+    note: PhoneNote = {},
+  ) {
     const eventId = hash(JSON.stringify([kind, id, key]));
-    const payload = JSON.stringify({ id, label, kind, eventId });
+    // A push payload must stay well under 4 KB: clip what the session says about itself.
+    const payload = JSON.stringify({
+      id,
+      label,
+      kind,
+      eventId,
+      title: clip(note.title, 80),
+      folder: clip(note.folder, 60),
+      detail: clip(note.detail, 180),
+    });
     const endpoints = new Set<string>();
     await Promise.all(
       Object.entries(this.state.devices)

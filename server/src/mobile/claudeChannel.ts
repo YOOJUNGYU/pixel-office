@@ -8,6 +8,15 @@ import { homedir } from 'node:os';
 import * as path from 'node:path';
 import { createInterface } from 'node:readline';
 
+export interface PermissionRequest {
+  request_id: string;
+  tool_name: string;
+  description: string;
+  input_preview: string;
+}
+const PERMISSION_TTL_MS = 30 * 60_000;
+const PERMISSION_MAX = 16;
+
 export const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const dir = (home = homedir()) => path.join(home, '.pixel-office', 'channels');
 const file = (id: string, home?: string) => path.join(dir(home), id + '.json');
@@ -31,6 +40,8 @@ export async function runChannel(id: string) {
       process.stdout.write(JSON.stringify(msg) + '\n', (err) => (err ? reject(err) : resolve())),
     );
   let ready = false;
+  // Tool approvals Claude relayed to this channel (permission relay), by request_id.
+  const pending = new Map<string, PermissionRequest & { at: number }>();
   const server = createServer(async (req, res) => {
     if (ready && req.method === 'GET' && /^\/challenge\/[0-9a-f]{32}$/.test(req.url ?? '')) {
       res.end(createHmac('sha256', token).update(req.url!).digest('hex'));
@@ -38,11 +49,16 @@ export async function runChannel(id: string) {
     }
     if (
       !ready ||
-      req.method !== 'POST' ||
-      req.url !== '/' ||
+      (req.url !== '/' && req.url !== '/permission') ||
       req.headers.authorization !== 'Bearer ' + token
     )
       return res.writeHead(403).end();
+    for (const [id, p] of pending) if (Date.now() - p.at > PERMISSION_TTL_MS) pending.delete(id);
+    if (req.method === 'GET' && req.url === '/permission') {
+      res.setHeader('Content-Type', 'application/json');
+      return res.end(JSON.stringify([...pending.values()].map(({ at: _, ...p }) => p)));
+    }
+    if (req.method !== 'POST') return res.writeHead(403).end();
     try {
       const chunks: Buffer[] = [];
       let size = 0;
@@ -51,10 +67,27 @@ export async function runChannel(id: string) {
         if (size > 32768) return res.writeHead(413).end();
         chunks.push(chunk);
       }
+      const body = Buffer.concat(chunks).toString();
+      if (req.url === '/permission') {
+        const { request_id: id, behavior } = JSON.parse(body) as Record<string, unknown>;
+        if (
+          typeof id !== 'string' ||
+          !pending.has(id) ||
+          (behavior !== 'allow' && behavior !== 'deny')
+        )
+          return res.writeHead(409).end();
+        pending.delete(id);
+        await output({
+          jsonrpc: '2.0',
+          method: 'notifications/claude/channel/permission',
+          params: { request_id: id, behavior },
+        });
+        return res.writeHead(204).end();
+      }
       await output({
         jsonrpc: '2.0',
         method: 'notifications/claude/channel',
-        params: { content: Buffer.concat(chunks).toString() },
+        params: { content: body },
       });
       res.writeHead(204).end();
     } catch {
@@ -70,6 +103,20 @@ export async function runChannel(id: string) {
   try {
     for await (const line of createInterface({ input: process.stdin })) {
       const msg = JSON.parse(line);
+      if (msg.method === 'notifications/claude/channel/permission_request') {
+        const p = msg.params ?? {};
+        const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
+        if (typeof p.request_id === 'string' && /^[a-z]{5}$/.test(p.request_id)) {
+          pending.set(p.request_id, {
+            request_id: p.request_id,
+            tool_name: str(p.tool_name, 64),
+            description: str(p.description, 500),
+            input_preview: str(p.input_preview, 2000),
+            at: Date.now(),
+          });
+          while (pending.size > PERMISSION_MAX) pending.delete(pending.keys().next().value!);
+        }
+      }
       if (msg.method === 'notifications/initialized') {
         ready = true;
         writeFileSync(file(id), JSON.stringify({ port: address.port, token }), { mode: 0o600 });
@@ -79,7 +126,11 @@ export async function runChannel(id: string) {
         msg.method === 'initialize'
           ? {
               protocolVersion: msg.params.protocolVersion,
-              capabilities: { experimental: { 'claude/channel': {} } },
+              // Permission relay: only this PC's paired, desktop-approved phones can answer
+              // (the mobile listener authenticates them; the channel takes the bearer token).
+              capabilities: {
+                experimental: { 'claude/channel': {}, 'claude/channel/permission': {} },
+              },
               serverInfo: { name: 'pixel-office', version: '1.0.0' },
               instructions:
                 'Messages from the pixel-office channel are follow-up prompts from the paired phone.',

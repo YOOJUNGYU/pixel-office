@@ -137,9 +137,23 @@ export async function mobileServer(
       ? devices.test(device, options.origin).then((sent) => ({ ok: true, sent }))
       : { ok: true };
   });
-  app.get('/api/prompt', (req) => ({
-    mode: prompts.mode(String((req.query as { id?: string }).id ?? '')),
-  }));
+  app.get('/api/prompt', (req) => prompts.status(String((req.query as { id?: string }).id ?? '')));
+  app.post('/api/permission', async (req, reply) => {
+    const { id, request, behavior } = (req.body ?? {}) as Record<string, unknown>;
+    if (
+      typeof id !== 'string' ||
+      typeof request !== 'string' ||
+      !/^[a-z]{5}$/.test(request) ||
+      (behavior !== 'allow' && behavior !== 'deny')
+    )
+      return reply.code(400).send();
+    try {
+      await prompts.decide(id, request, behavior);
+      return { ok: true };
+    } catch {
+      return reply.code(409).send({ error: 'delivery-failed' });
+    }
+  });
   app.post('/api/prompt', async (req, reply) => {
     const { id, text, request } = (req.body ?? {}) as Record<string, unknown>;
     if (

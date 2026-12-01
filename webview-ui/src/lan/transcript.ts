@@ -123,3 +123,17 @@ export function jumpTarget(
   const pick = dir > 0 ? tops.find((y) => y > at + 1) : [...tops].reverse().find((y) => y < at - 1);
   return pick === undefined ? null : Math.max(0, pick - margin);
 }
+
+/** Live state of a session for the session lists. */
+export type LiveState = 'working' | 'waiting' | 'done';
+
+/** Pure: snapshot agents → session id → state (my main agents only). */
+export function liveStates(agents: readonly OfficeAgent[], self: string | undefined) {
+  const out = new Map<string, LiveState>();
+  for (const a of agents) {
+    if (a.kind !== 'main' || (self && a.peer?.id !== self)) continue;
+    const s = transcriptStatus(a);
+    out.set(a.id, s === 'waiting' ? 'waiting' : s === 'idle' ? 'done' : 'working');
+  }
+  return out;
+}

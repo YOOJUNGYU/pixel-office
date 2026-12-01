@@ -99,6 +99,7 @@
   --transcript-status-thinking: #b39dff;
   --transcript-status-working: #3fd07a;
   --transcript-status-waiting: #ffb547;
+  --transcript-status-done: #5aa9ff;
   /* Session window activity strip (one cell per minute). */
   --usage-input: #4a9eff;
   --usage-output: #ffb547;
@@ -200,6 +201,7 @@
   --transcript-status-thinking: #6a3fd6;
   --transcript-status-working: #176b3a;
   --transcript-status-waiting: #8a5200;
+  --transcript-status-done: #1f5fa8;
   --usage-input: #2f6fd0;
   --usage-output: #c27a00;
   --usage-cache-create: #6a3fd6;

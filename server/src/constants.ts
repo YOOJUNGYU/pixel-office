@@ -323,11 +323,12 @@ export const RELAY_CONNECT_TIMEOUT_MS = 15_000;
 export const USAGE_QUERY_MAX = 100;
 /** Session list: at most this many rows per answer (newest first). */
 export const USAGE_FIND_MAX = 100;
-/** Full-text search: stop after this many matching sessions, or this many bytes read. */
+/** Full-text search, per page ([더 찾기] continues): stop after this many matching sessions,
+ *  or this many bytes read. */
 export const USAGE_SEARCH_MAX_HITS = 30;
 export const USAGE_SEARCH_MAX_BYTES = 512 * 1024 * 1024;
-/** Full-text search: a transcript bigger than this is skipped (it is read whole). */
-export const USAGE_SEARCH_FILE_MAX_BYTES = 32 * 1024 * 1024;
+/** Full-text search: a transcript is read in pieces of this size (whole lines each). */
+export const USAGE_SEARCH_CHUNK_BYTES = 8 * 1024 * 1024;
 /** Characters of context either side of a search match in its snippet. */
 export const USAGE_SNIPPET_CONTEXT = 50;
 /** Session activity: a gap between two transcript lines up to this counts as active time. */

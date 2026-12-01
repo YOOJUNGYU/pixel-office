@@ -2,10 +2,16 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { USAGE_FILE } from '../../src/constants.js';
 import { UsageIndex } from '../../src/lan/usage.js';
+
+// Tiny read pieces: every body search here crosses piece edges (lines, multibyte text).
+vi.mock('../../src/constants.js', async (orig) => ({
+  ...(await orig<typeof import('../../src/constants.js')>()),
+  USAGE_SEARCH_CHUNK_BYTES: 37,
+}));
 
 const NOW = new Date(2026, 10, 12, 12, 0, 0).getTime();
 const MIN = 60_000;
@@ -94,6 +100,19 @@ describe('UsageIndex sessions', () => {
     expect(r.sessions.map((s) => s.key)).toEqual([A]);
     expect(r.sessions[0].snippet).toContain('token expiry check');
     expect((await u.search('expiry', () => true)).sessions).toEqual([]);
+  });
+
+  it('continues a body search after a cursor, with older sessions only', async () => {
+    const u = mk();
+    await u.scanAll();
+    const [b] = u.find('').sessions;
+    expect(b.key).toBe(B);
+    const r = await u.search('expiry', () => false, `${String(b.lastTs)}:${B}`);
+    expect(r.sessions.map((s) => s.key)).toEqual([A]);
+    expect(await u.search('expiry', () => false, `${String(NOW - 999 * MIN)}:x`)).toEqual({
+      sessions: [],
+      more: false,
+    });
   });
 
   it('backfills activity for files folded before it existed', async () => {

@@ -2,6 +2,7 @@
 // persisted to ~/.pixel-office/usage.json. LOCAL ONLY — never on the wire.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 
 import type { Provider } from '../../../core/src/lan.js';
 import type {
@@ -15,7 +16,7 @@ import {
   USAGE_RATE_WINDOW_MS,
   USAGE_READ_CHUNK_BYTES,
   USAGE_SAVE_DELAY_MS,
-  USAGE_SEARCH_FILE_MAX_BYTES,
+  USAGE_SEARCH_CHUNK_BYTES,
   USAGE_SEARCH_MAX_BYTES,
   USAGE_SEARCH_MAX_HITS,
   USAGE_SNIPPET_CONTEXT,
@@ -491,38 +492,46 @@ export class UsageIndex {
   }
 
   /** Sessions whose prompts or replies contain `q`, newest first, each with a snippet of its
-   *  latest match. Stops at USAGE_SEARCH_MAX_HITS sessions or USAGE_SEARCH_MAX_BYTES read
-   *  (`more`), or when `stale()` says a newer search replaced this one. */
+   *  latest match. One page stops at USAGE_SEARCH_MAX_HITS sessions or USAGE_SEARCH_MAX_BYTES
+   *  read (`more`, `next` = the cursor to pass as `after` for the next page: sessions older
+   *  than the last one read), or when `stale()` says a newer search replaced this one. */
   async search(
     q: string,
     stale: () => boolean,
-  ): Promise<{ sessions: SessionRow[]; more: boolean }> {
+    after?: string,
+  ): Promise<{ sessions: SessionRow[]; more: boolean; next?: string }> {
     const needle = q.trim().toLowerCase();
     const out: SessionRow[] = [];
     if (!needle) return { sessions: out, more: false };
+    const [ts, key] = parseCursor(after);
     const order = Object.entries(this.sessions)
-      .filter(([, s]) => s.mainFile)
-      .sort((a, b) => b[1].lastTs - a[1].lastTs);
+      .filter(
+        ([k, s]) =>
+          s.mainFile && (ts === undefined || s.lastTs < ts || (s.lastTs === ts && k < key!)),
+      )
+      .sort((a, b) => b[1].lastTs - a[1].lastTs || (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
     let budget = USAGE_SEARCH_MAX_BYTES;
-    for (const [key, s] of order) {
+    let next: string | undefined;
+    for (const [k, s] of order) {
       if (stale()) return { sessions: out, more: false };
-      if (out.length >= USAGE_SEARCH_MAX_HITS || budget <= 0) return { sessions: out, more: true };
-      let text: string;
+      if (out.length >= USAGE_SEARCH_MAX_HITS || budget <= 0)
+        return { sessions: out, more: true, next };
+      let size: number;
       try {
-        const st = await fs.promises.stat(s.mainFile!);
-        // ponytail: a transcript over the per-file cap is skipped (read whole, it would hold the
-        // event loop); stream it in chunks if huge sessions must be searchable.
-        if (st.size > USAGE_SEARCH_FILE_MAX_BYTES || st.size > budget) {
-          budget -= Math.min(st.size, budget);
-          continue;
-        }
-        budget -= st.size;
-        text = await fs.promises.readFile(s.mainFile!, 'utf8');
+        size = (await fs.promises.stat(s.mainFile!)).size;
       } catch {
+        next = s.lastTs.toString() + ':' + k;
         continue; // deleted
       }
-      const snippet = findSnippet(s.provider, text, needle);
-      if (snippet !== undefined) out.push({ ...this.row(key, s), snippet });
+      // A file over what is left waits for the next page, unless the page has read nothing yet.
+      if (size > budget && budget < USAGE_SEARCH_MAX_BYTES)
+        return { sessions: out, more: true, next };
+      budget -= size;
+      const snippet = await snippetIn(s.provider, s.mainFile!, needle, stale).catch(
+        () => undefined,
+      );
+      next = s.lastTs.toString() + ':' + k;
+      if (snippet !== undefined) out.push({ ...this.row(k, s), snippet });
       await yieldLoop();
     }
     return { sessions: out, more: false };
@@ -743,6 +752,39 @@ function foldRaw(a: Activity, provider: Provider, line: string): number | undefi
 }
 
 /** The latest prompt/reply of a transcript containing `needle` (lower case): ±context chars. */
+const parseCursor = (c?: string): [number | undefined, string | undefined] => {
+  const m = c ? /^(\d+):(.+)$/.exec(c) : null;
+  return m ? [Number(m[1]), m[2]] : [undefined, undefined];
+};
+
+/** The latest match in a transcript, read in USAGE_SEARCH_CHUNK_BYTES pieces of whole lines so
+ *  a huge session is searched without holding it (or the event loop) at once. */
+async function snippetIn(
+  provider: Provider,
+  file: string,
+  needle: string,
+  stale: () => boolean,
+): Promise<string | undefined> {
+  const fh = await fs.promises.open(file, 'r');
+  const decoder = new StringDecoder('utf8');
+  const buf = Buffer.alloc(USAGE_SEARCH_CHUNK_BYTES);
+  let carry = '';
+  let found: string | undefined;
+  try {
+    for (;;) {
+      const { bytesRead } = await fh.read(buf, 0, buf.length, null);
+      const text = carry + (bytesRead ? decoder.write(buf.subarray(0, bytesRead)) : decoder.end());
+      const cut = bytesRead ? text.lastIndexOf('\n') + 1 : text.length;
+      carry = text.slice(cut);
+      found = findSnippet(provider, text.slice(0, cut), needle) ?? found;
+      if (!bytesRead || stale()) return found;
+      await yieldLoop();
+    }
+  } finally {
+    await fh.close();
+  }
+}
+
 export function findSnippet(provider: Provider, text: string, needle: string): string | undefined {
   // Cheap rejects on the raw JSON lines: the needle as JSON escapes it (quotes, backslashes).
   const raw = JSON.stringify(needle).slice(1, -1);

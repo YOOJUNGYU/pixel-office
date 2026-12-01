@@ -12,7 +12,9 @@ import {
 } from '../constants.js';
 import { t } from '../i18n.js';
 import { transport } from '../transport/index.js';
+import { useLiveState } from './liveSessions.js';
 import { Loading } from './Loading.js';
+import type { LiveState } from './transcript.js';
 import { openPopout } from './transcriptWindows.js';
 import { tokensText } from './usageSignals.js';
 
@@ -24,17 +26,31 @@ function activeText(min: number): string {
     : t('sessions.m', { m: String(min) });
 }
 
+const shortDate = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getMonth() + 1)}/${String(d.getDate())}`;
+};
+
 export function SessionFinder() {
   const [q, setQ] = useState('');
   const [body, setBody] = useState(false);
   const [found, setFound] = useState<SessionsFound | null>(null);
   const asked = useRef({ q: '', body: false });
+  /** The page [더 찾기] asked for (its cursor), until it arrives. */
+  const [paging, setPaging] = useState<string | null>(null);
+  const pagingRef = useRef<string | null>(null);
 
   useEffect(() => {
     const offMsg = transport.onMessage((msg) => {
       if (msg.type !== 'sessionsFound') return;
       // Only the answer to the latest question (a slow full-text search may trail).
-      if (msg.q === asked.current.q && msg.body === asked.current.body) setFound(msg);
+      if (msg.q !== asked.current.q || msg.body !== asked.current.body) return;
+      if (!msg.after) return setFound(msg);
+      // A further page: appended to what is shown.
+      if (msg.after !== pagingRef.current) return;
+      pagingRef.current = null;
+      setPaging(null);
+      setFound((old) => (old ? { ...msg, sessions: [...old.sessions, ...msg.sessions] } : msg));
     });
     // A reconnect drops a pending answer (the server forgets the socket's search): ask again.
     const offState = transport.onStateChange((st) => {
@@ -49,6 +65,8 @@ export function SessionFinder() {
     const ask = { q: q.trim(), body: body && !!q.trim() };
     const timer = setTimeout(() => {
       asked.current = ask;
+      pagingRef.current = null;
+      setPaging(null);
       transport.send({ type: 'findSessions', ...ask });
     }, SESSION_FIND_DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -86,10 +104,35 @@ export function SessionFinder() {
           <SessionRow key={s.key} s={s} find={found.body ? found.q : undefined} />
         ))}
       </div>
-      {found?.more && !busy && <div className="text-xs text-text-muted">{t('sessions.more')}</div>}
+      {found?.next && !busy && (
+        <button
+          type="button"
+          data-session-more
+          disabled={paging !== null}
+          onClick={() => {
+            pagingRef.current = found.next!;
+            setPaging(found.next!);
+            transport.send({ type: 'findSessions', ...asked.current, after: found.next });
+          }}
+          className="self-start px-8 py-2 text-xs bg-btn-bg border-2 border-border rounded-none cursor-pointer hover:bg-btn-hover disabled:opacity-60"
+        >
+          {paging !== null
+            ? t('sessions.searching')
+            : t('sessions.findMore', { date: shortDate(Number(found.next.split(':')[0])) })}
+        </button>
+      )}
+      {found?.more && !found.next && !busy && (
+        <div className="text-xs text-text-muted">{t('sessions.more')}</div>
+      )}
     </div>
   );
 }
+
+const LIVE_COLOR: Record<LiveState, string> = {
+  working: 'var(--transcript-status-working)',
+  waiting: 'var(--transcript-status-waiting)',
+  done: 'var(--transcript-status-done)',
+};
 
 /** One session: provider, title, folder, date, tokens; activity and a search snippet below. */
 export function SessionRow({
@@ -102,6 +145,7 @@ export function SessionRow({
   find?: string;
 }) {
   const d = new Date(s.lastTs);
+  const live = useLiveState(s.key);
   const stats =
     s.activeMin !== undefined && (s.tools || s.activeMin)
       ? [
@@ -133,6 +177,15 @@ export function SessionRow({
         >
           {s.provider === 'codex' ? 'Codex' : 'Claude'}
         </span>
+        {live && (
+          <span
+            data-session-live={live}
+            className={`shrink-0 px-2 text-2xs font-bold leading-normal border-2 ${live === 'working' ? 'transcript-status-busy' : ''}`}
+            style={{ color: LIVE_COLOR[live], borderColor: LIVE_COLOR[live] }}
+          >
+            {t(`sessions.live.${live}`)}
+          </span>
+        )}
         <span className="truncate" title={s.exists ? s.title || s.folder : undefined}>
           {s.title || s.folder}
         </span>
