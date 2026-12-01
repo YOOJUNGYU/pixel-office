@@ -81,6 +81,7 @@ Type: files; Name: "{commonstartup}\Pixel Office.lnk"
 Type: files; Name: "{app}\launch.vbs"
 
 [Run]
+Filename: "{app}\node.exe"; Parameters: """{app}\app\cli.js"" --setup-mobile-trust"; Flags: runhidden runasoriginaluser waituntilterminated
 ; Replace (not duplicate) the rule on reinstall/upgrade. Inbound UDP 47800 (peers) only: the UI (HTTP 47801) is this PC only.
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Pixel Office"""; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Pixel Office"" dir=in action=allow program=""{app}\node.exe"" protocol=UDP localport=47800 enable=yes profile=any"; Flags: runhidden

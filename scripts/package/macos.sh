@@ -101,6 +101,8 @@ if curl -s -m 3 -X POST http://127.0.0.1:47801/api/quit >/dev/null 2>&1; then
   done
 fi
 launchctl bootout "gui/$USER_ID/com.pixeloffice.agent" 2>/dev/null || true
+RES="/Applications/Pixel Office.app/Contents/Resources"
+launchctl asuser "$USER_ID" sudo -H -u "$USER_NAME" "$RES/node" "$RES/app/cli.js" --setup-mobile-trust || true
 
 # Start at login was turned off in Settings (the app writes this marker): keep it off, but start
 # the new version once now (in the user's GUI session) so an update doesn't leave the office gone.

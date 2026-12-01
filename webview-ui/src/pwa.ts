@@ -50,6 +50,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 let deferred: BeforeInstallPromptEvent | null = null;
 let installed = false;
+let mobileTlsError = false;
 function installNavigator() {
   return navigator as Navigator & { install?: () => Promise<unknown> };
 }
@@ -76,7 +77,17 @@ export function initPwa(worker = 'sw.js'): void {
   if ('serviceWorker' in navigator && window.isSecureContext && !import.meta.env.DEV) {
     navigator.serviceWorker
       .register(`./${worker}?v=${encodeURIComponent(__APP_VERSION__)}`)
-      .catch((err: unknown) => console.warn('[Webview] service worker:', err));
+      .catch((err: unknown) => {
+        if (
+          worker === 'mobile-sw.js' &&
+          err instanceof Error &&
+          /certificate|SSL error/i.test(err.message)
+        ) {
+          mobileTlsError = true;
+          changed();
+        }
+        console.warn('[Webview] service worker:', err);
+      });
   }
 }
 
@@ -136,7 +147,7 @@ function currentInstallMode(readOnly: boolean, surface: 'desktop' | 'mobile'): I
       standalone:
         window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true,
       readOnly,
-      secure: window.isSecureContext,
+      secure: window.isSecureContext && (surface !== 'mobile' || !mobileTlsError),
       installed,
       canPrompt:
         deferred !== null ||

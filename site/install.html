@@ -166,15 +166,22 @@
   <p>v1.0.83부터 PC에서 <b>모바일 접속 QR</b>을 열면 Pixel Office가 NetBird 주소를 찾아 HTTPS와 인증서를 자동으로 준비합니다.</p>
   <ol>
     <li><b>같은 네트워크에 연결합니다.</b> PC와 휴대폰에 NetBird를 설치하고 같은 NetBird 네트워크에 로그인하세요. 휴대폰에서는 VPN 연결을 허용합니다. <a href="https://docs.netbird.io/get-started/install">NetBird 설치 안내</a></li>
-    <li id="mobile-certificate"><b>처음 한 번, 휴대폰에서 인증서를 신뢰합니다.</b> PC 왼쪽 위 <b>모바일 접속 QR → 이 PC의 공개 인증서 받기</b>를 누르고 <code>PixelOffice-CA.cer</code>를 본인 휴대폰으로 전송하세요.
+    <li id="mobile-certificate"><b>휴대폰에서 공개 인증서를 받습니다.</b> PC의 <b>모바일 접속 QR → 인증서 다운로드 QR 보기</b>를 누르고 휴대폰 카메라로 스캔하세요. 이 안내가 열리면 지문을 PC 화면과 비교한 뒤 <b>공개 인증서 다운로드</b>를 누르세요. <code>PixelOffice-CA.cer</code>를 설치한 다음 PC에서 <b>모바일 접속 QR로 돌아가기</b>를 선택하세요.
+      <div id="ca-download" hidden>
+        <p>SHA-256 지문<br><code id="ca-fingerprint" style="overflow-wrap:anywhere"></code></p>
+        <a class="dl" download="PixelOffice-CA.cer">공개 인증서 다운로드</a>
+      </div>
+      <p id="ca-error" hidden>인증서 데이터를 읽을 수 없습니다. PC에 표시된 인증서 QR을 다시 스캔하세요.</p>
+      <p>인증서 QR이 없는 v1.0.85에서는 PC의 <b>이 PC의 공개 인증서 받기</b>로 파일을 받아 휴대폰으로 전송하세요.</p>
+      <p>v1.0.86부터 Windows와 macOS 설치 프로그램이 현재 사용자 계정에 인증서를 등록합니다. 설치할 때 NetBird가 꺼져 있으면 앱 실행 중 연결되는 시점에 등록합니다. 운영체제가 승인을 요청하면 확인하세요. PC의 QR 메뉴에 신뢰 상태가 표시됩니다. 업데이트 후 지문이 바뀌면 휴대폰에서도 새 인증서를 받아 설치하세요.</p>
       <ul>
         <li>iPhone에서는 파일을 열고 설정에서 다운로드된 프로파일을 설치한 뒤 <b>일반 → 정보 → 인증서 신뢰 설정</b>에서 이 Pixel Office 인증서를 신뢰하도록 켭니다. <a href="https://support.apple.com/en-us/102390">Apple 안내</a></li>
         <li>Android에서는 보안 설정의 <b>인증서 설치 → CA 인증서</b>에서 파일을 선택합니다. 메뉴 이름은 기종마다 다를 수 있습니다. <a href="https://support.google.com/pixelphone/answer/2844832">Android 안내</a></li>
       </ul>
     </li>
-    <li><b>QR을 스캔하고 홈 화면에 설치합니다.</b> 처음 접속하면 설치 안내가 뜹니다. 안내를 닫아도 화면 오른쪽 위의 <b>PWA 설치</b>를 누를 수 있습니다. 직접 설치 기능이 없는 브라우저에서는 <b>PWA 설치 방법</b>을 누르세요. 브라우저 설치 창이 열리면 설치를 확인하세요. iPhone은 Safari의 <b>공유 → 홈 화면에 추가</b>를 선택하고, ‘웹 앱으로 열기’가 보이면 켜세요. Android에서 설치 창이 뜨지 않으면 브라우저 메뉴의 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 선택하세요.</li>
+    <li><b>QR을 스캔하고 홈 화면에 설치합니다.</b> 오른쪽 위 <b>설치 아이콘(↓)</b>을 누르세요. 인증서 설정이 필요하면 설치 안내에서 공개 인증서를 받고 기종별 절차를 확인할 수 있습니다. 브라우저 설치 창이 열리면 설치를 확인하세요. iPhone은 Safari의 <b>공유 → 홈 화면에 추가</b>를 선택하고, ‘웹 앱으로 열기’가 보이면 켜세요. Android에서 설치 창이 뜨지 않으면 브라우저 메뉴의 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 선택하세요.</li>
     <li><b>기기를 승인합니다.</b> 홈 화면에서 앱을 열고 기기 이름과 QR 옆의 8자리 연결 코드를 입력하세요. 두 화면의 6자리 확인 번호가 일치하면 PC에서 <b>승인</b>을 누릅니다. 연결 코드와 승인 요청은 각각 5분간 유효합니다. 같은 QR 메뉴의 <b>승인된 기기</b>에서 기기별로 접근과 알림을 해제할 수 있습니다.</li>
-    <li><b>세션 알림을 켭니다.</b> 휴대폰에서 <b>세션 알림 켜기</b>를 누르고 알림을 허용하세요. PC에서 Pixel Office를 실행해 두면 모바일 앱을 닫아도 세션이 작업을 완료하거나 응답을 기다릴 때 알림이 옵니다. iPhone에서는 iOS 16.4 이상의 홈 화면 앱이 필요합니다. <a href="https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/">iPhone 웹 푸시 안내</a></li>
+    <li><b>세션 알림을 켭니다.</b> 휴대폰에서 오른쪽 위 <b>종 아이콘</b>을 누르고 알림을 허용하세요. PC에서 Pixel Office를 실행해 두면 모바일 앱을 닫아도 세션이 작업을 완료하거나 응답을 기다릴 때 알림이 옵니다. iPhone에서는 iOS 16.4 이상의 홈 화면 앱이 필요합니다. <a href="https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/">iPhone 웹 푸시 안내</a></li>
   </ol>
   <p>세션 상세에서 <b>세션 지도</b>를 펼치면 색상별 항목과 현재 읽는 범위를 볼 수 있습니다. 가로 막대를 누르거나 끌어 대화 위치를 옮기고, 지도를 다시 눌러 접으세요.</p>
   <details><summary>연결이 안 될 때</summary>
@@ -257,5 +264,6 @@ rm -f ~/Library/Logs/PixelOffice.log</code></pre>
 
 </main>
 <footer class="foot"><div class="wrap"><p>MIT · 원작 <a href="https://github.com/pixel-agents-hq/pixel-agents">pixel-agents</a> · 캐릭터 <a href="https://jik-a-4.itch.io/metrocity-free-topdown-character-pack">JIK-A-4, Metro City</a></p></div></footer>
+<script src="certificate.js"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import fastifyStatic from '@fastify/static';
@@ -78,6 +79,17 @@ export async function mobileServer(
   // Only the phone shell and its static dependencies are published by this listener.
   await app.register(fastifyStatic, { root: staticDir, serve: false });
   app.get('/', (_, reply) => reply.sendFile('mobile.html'));
+  if (options.identity) {
+    const ca = new X509Certificate(options.identity.ca);
+    app.get('/PixelOffice-CA.cer', (_, reply) =>
+      reply
+        .type('application/pkix-cert')
+        .header('Cache-Control', 'no-store')
+        .header('X-PixelOffice-Fingerprint', ca.fingerprint256)
+        .header('Content-Disposition', 'attachment; filename="PixelOffice-CA.cer"')
+        .send(ca.raw),
+    );
+  }
   for (const file of ['mobile.webmanifest', 'mobile-sw.js', 'apple-touch-icon.png'])
     app.get('/' + file, (_, reply) => reply.sendFile(file));
   for (const dir of ['assets', 'icons', 'fonts'])

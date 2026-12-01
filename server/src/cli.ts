@@ -60,6 +60,7 @@ import {
 } from './lan/updater.js';
 import { UsageIndex, usageTranscriptSource } from './lan/usage.js';
 import { launchMobileClaude, runChannel } from './mobile/claudeChannel.js';
+import { desktopEnrollment, setupDesktopEnrollment } from './mobile/desktopEnrollment.js';
 import { MobileDevices } from './mobile/devices.js';
 import { autoTlsFile, netbirdAddress, peerIdentity } from './mobile/netbird.js';
 import { MobilePrompts } from './mobile/prompts.js';
@@ -143,6 +144,10 @@ Options:
 export async function main(boot = true): Promise<void> {
   if (process.argv[2] === 'mobile-channel') return runChannel(process.argv[3]);
   if (process.argv[2] === 'mobile-claude') return launchMobileClaude(process.argv.slice(3));
+  if (process.argv[2] === '--setup-mobile-trust') {
+    await setupDesktopEnrollment(path.join(os.homedir(), LAYOUT_FILE_DIR));
+    return;
+  }
   trustSystemCa(); // before any HTTPS (relay, updater); also for a booted bundle
   let args: CliArgs;
   try {
@@ -218,6 +223,8 @@ export async function main(boot = true): Promise<void> {
   const origin = process.env.PIXEL_OFFICE_MOBILE_ORIGIN?.replace(/\/$/, '');
   const mobileDir = path.join(os.homedir(), LAYOUT_FILE_DIR);
   const port = Number(process.env.PIXEL_OFFICE_MOBILE_PORT ?? 47802);
+  // The native launcher also runs staged app updates which bypass the OS installer.
+  const nativeDesktop = !origin && getAutostart().supported;
   let devices =
     origin || existsSync(path.join(mobileDir, autoTlsFile))
       ? new MobileDevices(mobileDir)
@@ -233,13 +240,17 @@ export async function main(boot = true): Promise<void> {
         key: process.env.PIXEL_OFFICE_MOBILE_KEY,
       };
     } else {
-      if (!pairing && !existsSync(path.join(mobileDir, autoTlsFile))) return;
+      if (!nativeDesktop && !pairing && !existsSync(path.join(mobileDir, autoTlsFile))) return;
       const ip = await netbirdAddress();
       if (!ip) return;
       connection = {
         origin: 'https://' + ip + ':' + String(port),
         host: ip,
-        identity: await peerIdentity(mobileDir, ip),
+        identity: await peerIdentity(
+          mobileDir,
+          ip,
+          nativeDesktop ? await desktopEnrollment(mobileDir) : undefined,
+        ),
       };
     }
     devices ??= new MobileDevices(mobileDir);

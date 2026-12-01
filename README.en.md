@@ -35,6 +35,6 @@ The site's source is in [`site/`](site/); a push to `main` republishes it throug
 
 ## Mobile access
 
-Connect your PC and phone to the same NetBird network and open **Mobile access QR** on the desktop. Pixel Office prepares the address and certificate automatically. On first use, trust the PC’s public certificate on the phone, scan the QR code and install the app on your home screen.
+Connect your PC and phone to the same NetBird network and open **Mobile access QR** on the desktop. Pixel Office prepares the address and certificate automatically. The Windows and macOS installers register the certificate for the current user, or the running app registers it once NetBird connects. For first-time setup, choose **Show certificate download QR**, scan it with your phone and compare the fingerprint with the one on the PC before trusting the certificate. Then use the mobile access QR to install the app on your home screen.
 
 Enter the eight-digit pairing code in the app, match the six-digit number on both screens and click **Approve** on the desktop. You can view usage and sessions, send follow-ups to supported sessions and enable alerts when a session finishes or needs your response. [Mobile setup and session alerts](https://yoojungyu.github.io/pixel-office/install-en.html#mobile)

@@ -197,13 +197,30 @@ function PushButton({ device }: { device: Device }) {
   }
   return (
     <div className="mobile-push">
-      {supported ? (
-        <button disabled={busy} aria-pressed={enabled} onClick={() => void toggle()}>
-          {enabled ? t('mobile.pushOff') : t('mobile.pushOn')}
-        </button>
-      ) : (
-        <span>{t('mobile.unsupported')}</span>
-      )}
+      <button
+        type="button"
+        className="mobile-icon-button"
+        aria-label={enabled ? t('mobile.pushOff') : t('mobile.pushOn')}
+        title={enabled ? t('mobile.pushOff') : t('mobile.pushOn')}
+        disabled={busy}
+        aria-pressed={enabled}
+        onClick={() => (supported ? void toggle() : setMessage(t('mobile.unsupported')))}
+      >
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M18 9a6 6 0 0 0-12 0c0 5-2 6.5-2 8h16c0-1.5-2-3-2-8ZM10 20a2.2 2.2 0 0 0 4 0" />
+          {enabled && <path d="M3 5 1.8 8M21 5l1.2 3" />}
+        </svg>
+      </button>
       {message && <span role="status">{message}</span>}
     </div>
   );

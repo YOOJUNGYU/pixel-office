@@ -161,15 +161,22 @@
   <p>Starting with v1.0.83, opening <b>Mobile access QR</b> on your PC detects its NetBird address and sets up HTTPS and its certificate automatically.</p>
   <ol>
     <li><b>Join the same network.</b> Install NetBird on your PC and phone, sign in to the same NetBird network and allow the VPN connection on the phone. <a href="https://docs.netbird.io/get-started/install">NetBird installation guide</a></li>
-    <li id="mobile-certificate"><b>Trust the certificate on your phone once.</b> Open <b>Mobile access QR → Download this PC’s public certificate</b> at the top left of the desktop office. Transfer <code>PixelOffice-CA.cer</code> directly to your phone.
+    <li id="mobile-certificate"><b>Download the public certificate on your phone.</b> On your PC choose <b>Mobile access QR → Show certificate download QR</b> and scan it with your phone. Compare the fingerprint on this page with the one on the PC and choose <b>Download public certificate</b>. Install <code>PixelOffice-CA.cer</code>, then choose <b>Back to mobile access QR</b> on the PC.
+      <div id="ca-download" hidden>
+        <p>SHA-256 fingerprint<br><code id="ca-fingerprint" style="overflow-wrap:anywhere"></code></p>
+        <a class="dl" download="PixelOffice-CA.cer">Download public certificate</a>
+      </div>
+      <p id="ca-error" hidden>Could not read the certificate. Scan the certificate QR shown on your PC again.</p>
+      <p>In v1.0.85, choose <b>Download this PC’s public certificate</b> on the PC and transfer the file to the phone.</p>
+      <p>Starting with v1.0.86, the Windows and macOS installers register the certificate for the current user. If NetBird is offline during installation, registration runs when the app detects the connection. Confirm any operating system prompt. The QR menu shows the trust status. If the fingerprint changes after an update, install the new certificate on the phone.</p>
       <ul>
         <li>On iPhone, open the file, install the downloaded profile in Settings, then enable full trust for this Pixel Office certificate in <b>General → About → Certificate Trust Settings</b>. <a href="https://support.apple.com/en-us/102390">Apple guide</a></li>
         <li>On Android, open the security settings and select the file under <b>Install a certificate → CA certificate</b>. Menu names vary by device. <a href="https://support.google.com/pixelphone/answer/2844832">Android guide</a></li>
       </ul>
     </li>
-    <li><b>Scan the QR code and install the app.</b> An installation guide appears on your first visit. If you dismiss it, tap <b>Install PWA</b> at the top right. In browsers without a direct install option, tap <b>PWA install help</b>. Confirm installation if the browser prompts you. On iPhone, choose <b>Share → Add to Home Screen</b> in Safari and enable Open as Web App if shown. On Android, if no install prompt appears, choose <b>Install app</b> or <b>Add to Home screen</b> from the browser menu.</li>
+    <li><b>Scan the QR code and install the app.</b> Tap the <b>install icon (↓)</b> at the top right. If your phone needs a certificate, use the download and platform instructions in the installation guide. Confirm installation if the browser prompts you. On iPhone, choose <b>Share → Add to Home Screen</b> in Safari and enable Open as Web App if shown. On Android, if no install prompt appears, choose <b>Install app</b> or <b>Add to Home screen</b> from the browser menu.</li>
     <li><b>Approve the device.</b> Launch the app from the home screen. Enter a device name and the eight-digit code beside the QR. Match the six-digit number on both screens and click <b>Approve</b> on the PC. The pairing code and approval request each expire after five minutes. To revoke a device’s access and alerts, open <b>Approved devices</b> in the same menu.</li>
-    <li><b>Enable session alerts.</b> Tap <b>Enable session alerts</b> on the phone and allow notifications. Keep Pixel Office running on the PC to receive alerts when a session finishes or needs your response, even with the mobile app closed. On iPhone, use the installed Home Screen app on iOS 16.4 or later. <a href="https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/">Web Push on iPhone</a></li>
+    <li><b>Enable session alerts.</b> Tap the <b>bell icon</b> at the top right and allow notifications. Keep Pixel Office running on the PC to receive alerts when a session finishes or needs your response, even with the mobile app closed. On iPhone, use the installed Home Screen app on iOS 16.4 or later. <a href="https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/">Web Push on iPhone</a></li>
   </ol>
   <p>Expand <b>Session map</b> in a session to see the entry colors and the range you are reading. Tap or drag the horizontal bar to navigate. Tap the heading again to collapse it.</p>
   <details><summary>Connection troubleshooting</summary>
@@ -229,5 +236,6 @@ rm -f ~/Library/Logs/PixelOffice.log</code></pre>
 
 </main>
 <footer class="foot"><div class="wrap"><p>MIT · based on <a href="https://github.com/pixel-agents-hq/pixel-agents">pixel-agents</a> · characters by <a href="https://jik-a-4.itch.io/metrocity-free-topdown-character-pack">JIK-A-4, Metro City</a></p></div></footer>
+<script src="certificate.js"></script>
 </body>
 </html>

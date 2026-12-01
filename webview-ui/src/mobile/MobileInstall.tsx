@@ -6,11 +6,26 @@ import { dismissInstall, promptInstall, shouldOfferInstall, useInstallMode } fro
 
 export function MobileInstall() {
   const mode = useInstallMode(false, 'mobile');
-  const [open, setOpen] = useState(shouldOfferInstall);
+  const [open, setOpen] = useState(false);
+  const [offerConnectionHelp, setOfferConnectionHelp] = useState(shouldOfferInstall);
   const [pending, setPending] = useState(false);
   const [incomplete, setIncomplete] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const visible = open && mode !== 'hidden';
+  const visible = mode !== 'hidden' && (open || (offerConnectionHelp && mode === 'connection'));
+  const [fingerprint, setFingerprint] = useState('');
+  useEffect(() => {
+    if (!visible) return;
+    const controller = new AbortController();
+    void fetch('/PixelOffice-CA.cer', { method: 'HEAD', signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted)
+          setFingerprint(res.ok ? (res.headers.get('X-PixelOffice-Fingerprint') ?? '') : '');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFingerprint('');
+      });
+    return () => controller.abort();
+  }, [visible]);
   useEffect(() => {
     if (!visible) return;
     const element = dialog.current;
@@ -20,6 +35,7 @@ export function MobileInstall() {
 
   function dismiss() {
     setOpen(false);
+    setOfferConnectionHelp(false);
     dismissInstall();
   }
 
@@ -44,8 +60,27 @@ export function MobileInstall() {
   if (mode === 'hidden') return null;
   return (
     <>
-      <button type="button" disabled={pending} onClick={() => void install()}>
-        {mode === 'prompt' ? t('mobile.install') : t('mobile.installHelp')}
+      <button
+        type="button"
+        className="mobile-icon-button"
+        disabled={pending}
+        aria-label={t('mobile.install')}
+        title={t('mobile.install')}
+        onClick={() => void install()}
+      >
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+        </svg>
       </button>
       {visible && (
         <dialog
@@ -69,7 +104,26 @@ export function MobileInstall() {
                   : t('mobile.installMenu')}
           </p>
           {incomplete && <p role="status">{t('mobile.installIncomplete')}</p>}
-          {(mode !== 'prompt' || incomplete) && <p>{t('mobile.installTrust')}</p>}
+          {fingerprint && (
+            <details className="mobile-cert-steps" open={mode === 'connection' || undefined}>
+              <summary>{t('mobile.certificateGuide')}</summary>
+              <p>{t('mobile.compareCA')}</p>
+              <code className="break-all select-text">{fingerprint}</code>
+              <a
+                className="mobile-certificate-guide"
+                href="/PixelOffice-CA.cer"
+                download="PixelOffice-CA.cer"
+              >
+                {t('mobile.phoneDownloadCA')}
+              </a>
+              <h3>Android</h3>
+              <p>{t('mobile.androidCA')}</p>
+              <h3>iPhone</h3>
+              <p>{t('mobile.iphoneCA')}</p>
+              <p>{t('mobile.reopenAfterCA')}</p>
+            </details>
+          )}
+          {mode === 'connection' && !fingerprint && <p>{t('mobile.installTrust')}</p>}
           <div className="mobile-install-actions">
             <a
               className="mobile-certificate-guide"

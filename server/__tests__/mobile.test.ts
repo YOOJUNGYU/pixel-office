@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { get as httpsGet } from 'node:https';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
+import * as tls from 'node:tls';
 
 import { afterEach, expect, it, vi } from 'vitest';
 import * as webpush from 'web-push';
@@ -46,7 +47,37 @@ it('reuses the local NetBird identity and signs only the peer IP certificate', a
   expect(leaf.checkIP('100.80.12.35')).toBeUndefined();
   expect(await peerIdentity(dir, ip)).toEqual(identity);
 });
-it('sets up TLS on demand and exports only the public CA through desktop loopback', async () => {
+it('enrolls only newly issued roots, preserves existing trust, and avoids repeated OS prompts', async () => {
+  const dir = temp();
+  const ip = '100.80.12.34';
+  const enrollment = {
+    previous: '',
+    trusted: vi.fn(async (): Promise<'absent' | 'trusted'> => 'absent'),
+    remember: vi.fn(async (fingerprint: string) => {
+      enrollment.previous = fingerprint;
+    }),
+    register: vi.fn(async (_root: X509Certificate) => {}),
+  };
+  const legacy = await peerIdentity(dir, ip);
+  enrollment.trusted.mockResolvedValueOnce('trusted');
+  expect(await peerIdentity(dir, ip, enrollment)).toEqual(legacy);
+  expect(enrollment.register).not.toHaveBeenCalled();
+  enrollment.previous = '';
+  const fresh = await peerIdentity(dir, ip, enrollment);
+  expect(fresh.ca).not.toBe(legacy.ca);
+  expect(enrollment.register.mock.calls[0][0].fingerprint256).toBe(
+    new X509Certificate(fresh.ca).fingerprint256,
+  );
+  expect(await peerIdentity(dir, ip, enrollment)).toEqual(fresh);
+  expect(enrollment.register).toHaveBeenCalledTimes(1);
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  enrollment.register.mockRejectedValueOnce(new Error('declined'));
+  const rotated = await peerIdentity(dir, '100.80.12.35', enrollment);
+  expect(await peerIdentity(dir, '100.80.12.35', enrollment)).toEqual(rotated);
+  expect(enrollment.register).toHaveBeenCalledTimes(2);
+});
+
+it('exports the same public CA on desktop and phone and reports host trust separately', async () => {
   const dir = temp();
   writeFileSync(path.join(dir, 'mobile.html'), '<title>phone</title>');
   const host = '127.0.0.1';
@@ -77,9 +108,23 @@ it('sets up TLS on demand and exports only the public CA through desktop loopbac
     expect(pair.status).toBe(200);
     const ca = await fetch(base + '/api/mobile/certificate');
     const der = Buffer.from(await ca.arrayBuffer());
+    const fingerprint = new X509Certificate(der).fingerprint256;
     expect(await pair.json()).toMatchObject({
-      certificateFingerprint: new X509Certificate(der).fingerprint256,
+      certificateFingerprint: fingerprint,
+      publicCertificate: der.toString('base64url'),
     });
+    const trust = () => fetch(base + '/api/mobile/certificate/trust').then((r) => r.json());
+    const canReadStore = typeof tls.getCACertificates === 'function';
+    expect(await trust()).toEqual({ fingerprint, status: canReadStore ? 'absent' : 'unknown' });
+    if (canReadStore && process.platform === 'linux') {
+      // A private OpenSSL store models installing the cert after opening the PWA.
+      const trustFile = path.join(dir, 'trusted.pem');
+      writeFileSync(trustFile, identity.ca);
+      vi.stubEnv('SSL_CERT_FILE', trustFile);
+      expect(await trust()).toEqual({ fingerprint, status: 'trusted' });
+      writeFileSync(trustFile, '');
+      expect(await trust()).toEqual({ fingerprint, status: 'absent' });
+    }
     const denied = await fetch(base + '/api/mobile/certificate', {
       headers: { Origin: 'https://other.example' },
     });
@@ -92,6 +137,15 @@ it('sets up TLS on demand and exports only the public CA through desktop loopbac
       () => {},
     );
     try {
+      const download = await phone.app.inject({ url: '/PixelOffice-CA.cer', headers: { host } });
+      expect(download.statusCode).toBe(200);
+      expect(download.headers['content-disposition']).toContain('PixelOffice-CA.cer');
+      expect(download.headers['x-pixeloffice-fingerprint']).toBe(fingerprint);
+      expect(download.rawPayload).toEqual(der);
+      expect(
+        (await phone.app.inject({ url: '/api/mobile/certificate/trust', headers: { host } }))
+          .statusCode,
+      ).toBe(404);
       const address = phone.app.server.address();
       if (!address || typeof address === 'string') throw new Error('port');
       const status = await new Promise((resolve) => {

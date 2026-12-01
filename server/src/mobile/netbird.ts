@@ -14,6 +14,28 @@ const run = promisify(execFile);
 const rsa = promisify(generateKeyPair);
 export const autoTlsFile = 'mobile-netbird-tls.json';
 
+// Node caches the OS trust store per process. Read it in a fresh bundled Node
+// process so a recheck sees certificates installed while the office is running.
+export async function systemTrust(fingerprint: string): Promise<'trusted' | 'absent' | 'unknown'> {
+  const script = `
+    const { X509Certificate } = require('node:crypto');
+    const roots = require('node:tls').getCACertificates('system');
+    const found = roots.some(pem => new X509Certificate(pem).fingerprint256 === process.argv[1]);
+    process.stdout.write(found ? 'trusted' : 'absent');
+  `;
+  try {
+    const { stdout } = await run(process.execPath, ['-e', script, fingerprint], {
+      timeout: 8000,
+      windowsHide: true,
+      maxBuffer: 1024,
+    });
+    if (stdout === 'trusted' || stdout === 'absent') return stdout;
+  } catch {
+    // Older development runtimes or a store that cannot be read.
+  }
+  return 'unknown';
+}
+
 export function localPeerAddress(ip: string): boolean {
   if (
     !isIPv4(ip) ||
@@ -57,12 +79,34 @@ export interface MobileIdentity {
   key: string;
 }
 
-export async function peerIdentity(dir: string, ip: string): Promise<MobileIdentity> {
+export interface DesktopEnrollment {
+  previous: string;
+  trusted: (fingerprint: string) => ReturnType<typeof systemTrust>;
+  remember: (fingerprint: string) => Promise<void>;
+  register: (ca: X509Certificate) => Promise<void>;
+}
+
+export async function peerIdentity(
+  dir: string,
+  ip: string,
+  enrollment?: DesktopEnrollment,
+): Promise<MobileIdentity> {
   const file = path.join(dir, autoTlsFile);
   try {
     const saved: MobileIdentity = JSON.parse(await readFile(file, 'utf8'));
     const cert = new X509Certificate(saved.cert);
-    if (cert.checkIP(ip) && Date.parse(cert.validTo) > Date.now() + 86400000) return saved;
+    if (cert.checkIP(ip) && Date.parse(cert.validTo) > Date.now() + 86400000) {
+      if (!enrollment) return saved;
+      const fingerprint = new X509Certificate(saved.ca).fingerprint256;
+      if (enrollment.previous === fingerprint) return saved;
+      const status = await enrollment.trusted(fingerprint);
+      if (status !== 'absent') {
+        if (status === 'trusted') await enrollment.remember(fingerprint);
+        return saved;
+      }
+      // Never promote an untrusted root read from user-writable JSON to an OS trust anchor.
+      // For a legacy installation, issue a fresh CA and discard its signing key.
+    }
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
   }
@@ -111,5 +155,18 @@ export async function peerIdentity(dir: string, ip: string): Promise<MobileIdent
   const tmp = file + '.' + randomBytes(8).toString('hex');
   await writeFile(tmp, JSON.stringify(identity), { mode: 0o600, flag: 'wx' });
   await rename(tmp, file);
+  if (enrollment) {
+    const root = new X509Certificate(identity.ca);
+    await enrollment.remember(root.fingerprint256);
+    try {
+      await enrollment.register(root);
+    } catch (err) {
+      // Leave mobile access available when OS policy or the user declines trust.
+      console.warn(
+        '[Pixel Office] Could not register the mobile certificate:',
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
   return identity;
 }

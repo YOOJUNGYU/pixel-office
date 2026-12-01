@@ -9,7 +9,19 @@ import { LANG_STORAGE_KEY } from './constants.js';
 const ko = {
   'mobile.autoNetbird': 'NetBird 자동 연결',
   'mobile.trustPhone':
-    '처음 한 번, 아래 인증서를 휴대폰에 전송하고 신뢰 설정을 마친 뒤 QR을 스캔하세요. 설치 방법은 아래 안내에서 확인할 수 있습니다.',
+    '처음 연결할 때는 인증서 QR을 먼저 스캔해 휴대폰에 인증서를 설치하세요. 그다음 모바일 접속 QR을 스캔하세요.',
+  'mobile.phoneDownloadCA': '공개 인증서 다운로드',
+  'mobile.showCertificateQR': '인증서 다운로드 QR 보기',
+  'mobile.showAccessQR': '모바일 접속 QR로 돌아가기',
+  'mobile.scanCA':
+    '휴대폰 카메라로 스캔하면 인증서를 받을 수 있습니다. 설치 전에 PC에 표시된 지문과 비교하세요.',
+  'mobile.compareCA':
+    '휴대폰에서 설치할 인증서의 SHA-256 지문이 PC의 모바일 접속 QR 메뉴에 표시된 값과 일치하는지 확인하세요.',
+  'mobile.hostTrust.checking': '이 PC의 인증서 신뢰 확인 중…',
+  'mobile.hostTrust.trusted': '인증서가 이 PC에 설치됨 · 신뢰됨',
+  'mobile.hostTrust.absent': '이 PC의 신뢰 저장소에 없음',
+  'mobile.hostTrust.unknown': '이 PC의 신뢰 상태를 확인할 수 없음',
+  'mobile.recheckTrust': '다시 확인',
   'mobile.downloadCA': '이 PC의 공개 인증서 받기',
   'mobile.fingerprint': '인증서 SHA-256 지문',
 
@@ -62,7 +74,11 @@ const ko = {
   'mobile.pushOff': '세션 알림 끄기',
   'mobile.pushOn': '세션 알림 켜기',
   'mobile.install': 'PWA 설치',
-  'mobile.installHelp': 'PWA 설치 방법',
+  'mobile.androidCA':
+    '설정에서 “CA 인증서”를 검색하세요. 인증서 설치 → CA 인증서에서 다운로드한 PixelOffice-CA.cer를 선택하고 화면 잠금으로 확인하세요.',
+  'mobile.iphoneCA':
+    'Safari에서 인증서 다운로드를 허용하세요. 설정 → 다운로드된 프로파일에서 설치한 뒤, 일반 → 정보 → 인증서 신뢰 설정에서 이 Pixel Office 인증서의 전체 신뢰를 켜세요.',
+  'mobile.reopenAfterCA': '모바일 접속 QR의 HTTPS 주소를 다시 열고 상단의 설치 아이콘을 누르세요.',
   'mobile.certificateGuide': '인증서 설치 안내',
   'mobile.setupGuideUrl': 'https://yoojungyu.github.io/pixel-office/install.html',
   'mobile.installIncomplete':
@@ -70,7 +86,7 @@ const ko = {
   'mobile.installConnection':
     '앱을 설치하려면 PC의 모바일 접속 QR에 표시된 HTTPS 주소를 휴대폰 브라우저에서 여세요.',
   'mobile.installTrust':
-    '접속할 때 인증서 경고가 떴나요? NetBird 자동 연결에서는 PC의 QR 메뉴에서 공개 인증서를 받아 휴대폰에서 신뢰한 뒤, 경고 없이 QR 주소를 다시 여세요.',
+    '접속할 때 인증서 경고가 떴나요? PC의 모바일 접속 QR 메뉴에서 인증서 다운로드 QR을 스캔해 휴대폰에 인증서를 설치한 뒤 다시 접속하세요.',
   'mobile.installTitle': 'Pixel Office를 홈 화면에 설치',
   'mobile.installNative': '홈 화면에서 바로 세션을 열 수 있습니다. 아래 버튼을 눌러 설치하세요.',
   'mobile.installApple':
@@ -931,7 +947,19 @@ export type Key = keyof typeof ko;
 const en: Record<Key, string> = {
   'mobile.autoNetbird': 'Connected through NetBird',
   'mobile.trustPhone':
-    'For first-time setup, transfer this certificate to your phone and trust it before scanning the QR code. See the setup guide below for the steps.',
+    'For first-time setup, scan the certificate QR and trust the certificate on your phone. Then scan the mobile access QR.',
+  'mobile.phoneDownloadCA': 'Download public certificate',
+  'mobile.showCertificateQR': 'Show certificate download QR',
+  'mobile.showAccessQR': 'Back to mobile access QR',
+  'mobile.scanCA':
+    'Scan with your phone to download the certificate. Compare its fingerprint with the one on this PC before installing.',
+  'mobile.compareCA':
+    'Check that the SHA-256 fingerprint of the certificate you are installing matches the one in the mobile QR menu on your PC.',
+  'mobile.hostTrust.checking': 'Checking certificate trust on this PC…',
+  'mobile.hostTrust.trusted': 'Certificate installed and trusted on this PC',
+  'mobile.hostTrust.absent': 'Not in this PC’s trusted store',
+  'mobile.hostTrust.unknown': 'Could not check trust on this PC',
+  'mobile.recheckTrust': 'Check again',
   'mobile.downloadCA': 'Download this PC’s public certificate',
   'mobile.fingerprint': 'Certificate SHA-256 fingerprint',
 
@@ -983,7 +1011,12 @@ const en: Record<Key, string> = {
   'mobile.pushOff': 'Turn alerts off',
   'mobile.pushOn': 'Enable session alerts',
   'mobile.install': 'Install PWA',
-  'mobile.installHelp': 'PWA install help',
+  'mobile.androidCA':
+    'Search Settings for “CA certificate”. Under Install a certificate → CA certificate, choose the downloaded PixelOffice-CA.cer and confirm with your screen lock.',
+  'mobile.iphoneCA':
+    'Allow the certificate download in Safari. In Settings → Profile Downloaded, install the profile. Then open General → About → Certificate Trust Settings and enable full trust for this Pixel Office certificate.',
+  'mobile.reopenAfterCA':
+    'Reopen the HTTPS address from the mobile access QR and tap the install icon.',
   'mobile.certificateGuide': 'Certificate setup guide',
   'mobile.setupGuideUrl': 'https://yoojungyu.github.io/pixel-office/install-en.html',
   'mobile.installIncomplete':
@@ -991,7 +1024,7 @@ const en: Record<Key, string> = {
   'mobile.installConnection':
     'To install the app, open the HTTPS address shown in the mobile QR menu on your PC in your phone’s browser.',
   'mobile.installTrust':
-    'Saw a certificate warning? For automatic NetBird setup, get the public certificate from the QR menu on your PC, trust it on your phone, and reopen the QR address without a warning.',
+    'Saw a certificate warning? Scan the certificate download QR in the mobile QR menu on your PC, install the certificate on your phone, then reopen the mobile address.',
   'mobile.installTitle': 'Add Pixel Office to your Home Screen',
   'mobile.installNative':
     'Open your sessions directly from your Home Screen. Tap below to install.',

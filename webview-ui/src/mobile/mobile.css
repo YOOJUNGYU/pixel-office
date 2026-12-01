@@ -147,6 +147,29 @@
   background: var(--color-btn-bg);
   color: var(--color-text);
 }
+.mobile-header .mobile-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.mobile-icon-button[aria-pressed='true'] {
+  color: var(--color-accent-bright);
+}
+.mobile-cert-steps summary {
+  display: list-item;
+  padding-block: 12px;
+  cursor: pointer;
+}
+.mobile-cert-steps code {
+  display: block;
+  margin-block: 8px;
+}
+.mobile-cert-steps h3 {
+  margin-top: 12px;
+  font-weight: bold;
+}
 .mobile-app button:disabled {
   opacity: 0.55;
 }

@@ -38,7 +38,7 @@ import type { Updater } from './lan/updater.js';
 import { APP_VERSION } from './lan/updater.js';
 import type { UsageIndex } from './lan/usage.js';
 import { roomColorsOf, sanitizeLayout } from './layoutPersistence.js';
-import { localPeerAddress } from './mobile/netbird.js';
+import { localPeerAddress, systemTrust } from './mobile/netbird.js';
 import type { MobileOptions } from './mobile/server.js';
 import { mobileServer } from './mobile/server.js';
 
@@ -460,18 +460,27 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     return connecting;
   }
   if (options.mobile) {
-    // All pairing and CA downloads are on the desktop loopback listener.
+    // Pairing codes and host trust-store inspection are desktop-only.
     app.post<{ Querystring: { reuse?: string } }>('/api/mobile/pairing', async (req, reply) => {
       await connecting;
       await ensurePhone(true);
       if (!phone || !mobile) return reply.code(503).send({ enabled: false });
+      const ca = mobile.identity && new X509Certificate(mobile.identity.ca);
       return reply.header('Cache-Control', 'no-store').send({
         origin: mobile.origin,
-        ...(mobile.identity && {
-          certificateFingerprint: new X509Certificate(mobile.identity.ca).fingerprint256,
+        ...(ca && {
+          certificateFingerprint: ca.fingerprint256,
+          publicCertificate: ca.raw.toString('base64url'),
         }),
         ...mobile.devices.issue(req.query.reuse === '1'),
       });
+    });
+    app.get('/api/mobile/certificate/trust', async (_, reply) => {
+      if (!mobile?.identity) return reply.code(404).send();
+      const fingerprint = new X509Certificate(mobile.identity.ca).fingerprint256;
+      return reply
+        .header('Cache-Control', 'no-store')
+        .send({ fingerprint, status: await systemTrust(fingerprint) });
     });
     app.get('/api/mobile/certificate', async (_, reply) => {
       if (!mobile?.identity) return reply.code(404).send();

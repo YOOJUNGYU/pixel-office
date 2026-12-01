@@ -75,3 +75,14 @@ describe('pixeloffice: URL scheme', () => {
     expect(sh).toContain('exec "$RES/node" "$RES/app/cli.js" --open\n');
   });
 });
+
+it('registers the mobile certificate as the desktop user in both installers', () => {
+  const windows = readFileSync(path.join(PKG, 'windows.iss'), 'utf8');
+  expect(windows.split('\n').find((line) => line.includes('--setup-mobile-trust'))).toContain(
+    'runasoriginaluser waituntilterminated',
+  );
+  const mac = readFileSync(path.join(PKG, 'macos.sh'), 'utf8');
+  expect(mac).toContain(
+    'launchctl asuser "$USER_ID" sudo -H -u "$USER_NAME" "$RES/node" "$RES/app/cli.js" --setup-mobile-trust',
+  );
+});

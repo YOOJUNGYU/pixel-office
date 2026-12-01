@@ -9,6 +9,7 @@ interface Pairing {
   code: string;
   expiresAt: number;
   certificateFingerprint?: string;
+  publicCertificate?: string;
 }
 interface DeviceList {
   activeCode: string | null;
@@ -23,6 +24,51 @@ type Notice =
   | 'mobile.revokeError'
   | 'mobile.deviceError';
 
+function DesktopTrust({ fingerprint }: { fingerprint: string }) {
+  const [status, setStatus] = useState<'checking' | 'trusted' | 'absent' | 'unknown'>('checking');
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function check() {
+      try {
+        const res = await fetch('/api/mobile/certificate/trust', { signal: controller.signal });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (
+          data.fingerprint !== fingerprint ||
+          !['trusted', 'absent', 'unknown'].includes(data.status)
+        )
+          throw new Error();
+        if (!controller.signal.aborted) setStatus(data.status);
+      } catch {
+        if (!controller.signal.aborted) setStatus('unknown');
+      }
+    }
+    void check();
+    return () => controller.abort();
+  }, [fingerprint, revision]);
+  return (
+    <div className="flex items-center gap-4 justify-between">
+      <span
+        role="status"
+        className={status === 'trusted' ? 'font-bold text-accent-bright' : undefined}
+      >
+        {t(`mobile.hostTrust.${status}`)}
+      </span>
+      <Button
+        size="sm"
+        disabled={status === 'checking'}
+        onClick={() => {
+          setStatus('checking');
+          setRevision((v) => v + 1);
+        }}
+      >
+        {t('mobile.recheckTrust')}
+      </Button>
+    </div>
+  );
+}
+
 export function PairPhone({ onClose }: { onClose: () => void }) {
   const lang = useLang();
   const [pairing, setPairing] = useState<Pairing | null>(null);
@@ -33,7 +79,12 @@ export function PairPhone({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(true);
   const [expired, setExpired] = useState(false);
   const [request, setRequest] = useState(0);
+  const [showCertificate, setShowCertificate] = useState(false);
   const guide = t('mobile.setupGuideUrl') + '#mobile';
+  const certificateUrl =
+    showCertificate && pairing?.publicCertificate
+      ? t('mobile.setupGuideUrl') + '#ca=' + pairing.publicCertificate
+      : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -134,7 +185,7 @@ export function PairPhone({ onClose }: { onClose: () => void }) {
     <section
       id="mobile-qr-panel"
       aria-label={t('mobile.qr')}
-      className="pixel-panel w-[min(324px,calc(100vw-24px))] max-h-[calc(100dvh-72px)] overflow-auto p-12 text-sm text-text flex flex-col gap-8"
+      className={`pixel-panel ${certificateUrl ? 'w-[min(540px,calc(100vw-24px))]' : 'w-[min(324px,calc(100vw-24px))]'} max-h-[calc(100dvh-72px)] overflow-auto p-12 text-sm text-text flex flex-col gap-8`}
     >
       <header className="flex items-center justify-between">
         <strong>{t('mobile.qr')}</strong>
@@ -147,7 +198,20 @@ export function PairPhone({ onClose }: { onClose: () => void }) {
           {pairing.certificateFingerprint && (
             <div className="grid gap-4 border-b-2 border-border pb-6">
               <strong>{t('mobile.autoNetbird')}</strong>
+              <DesktopTrust
+                key={pairing.certificateFingerprint}
+                fingerprint={pairing.certificateFingerprint}
+              />
               <p>{t('mobile.trustPhone')}</p>
+              {pairing.publicCertificate && (
+                <Button
+                  size="sm"
+                  aria-pressed={!!certificateUrl}
+                  onClick={() => setShowCertificate((v) => !v)}
+                >
+                  {t(certificateUrl ? 'mobile.showAccessQR' : 'mobile.showCertificateQR')}
+                </Button>
+              )}
               <a
                 className="underline text-accent-bright"
                 download="PixelOffice-CA.cer"
@@ -155,52 +219,58 @@ export function PairPhone({ onClose }: { onClose: () => void }) {
               >
                 {t('mobile.downloadCA')}
               </a>
-              <details>
+              <details open={certificateUrl ? true : undefined}>
                 <summary>{t('mobile.fingerprint')}</summary>
                 <code className="break-all select-text">{pairing.certificateFingerprint}</code>
               </details>
             </div>
           )}
           <QRCodeSVG
-            value={pairing.origin}
-            size={200}
+            value={certificateUrl ?? pairing.origin}
+            size={certificateUrl ? 496 : 200}
             marginSize={4}
             level="M"
             role="img"
-            title={t('mobile.scan')}
-            className="self-center shrink-0"
+            title={t(certificateUrl ? 'mobile.showCertificateQR' : 'mobile.scan')}
+            className="self-center shrink-0 max-w-full h-auto"
           />
-          <a
-            href={pairing.origin}
-            target="_blank"
-            rel="noreferrer"
-            className="break-all text-center underline select-text"
-          >
-            {pairing.origin}
-          </a>
-          <p>{t('mobile.scan')}</p>
-          <div className="border-y-2 border-border py-6" role="status">
-            {expired ? (
-              t('mobile.expired')
-            ) : devices && devices.activeCode !== pairing.code ? (
-              t('mobile.codeUsed')
-            ) : (
-              <>
-                {t('mobile.code')}{' '}
-                <strong className="font-mono text-lg tracking-widest select-all">
-                  {pairing.code}
-                </strong>
-                <span className="ml-6 text-text-muted">
-                  {t('mobile.until', {
-                    time: new Date(pairing.expiresAt).toLocaleTimeString(lang, {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    }),
-                  })}
-                </span>
-              </>
-            )}
-          </div>
+          {certificateUrl ? (
+            <p>{t('mobile.scanCA')}</p>
+          ) : (
+            <>
+              <a
+                href={pairing.origin}
+                target="_blank"
+                rel="noreferrer"
+                className="break-all text-center underline select-text"
+              >
+                {pairing.origin}
+              </a>
+              <p>{t('mobile.scan')}</p>
+              <div className="border-y-2 border-border py-6" role="status">
+                {expired ? (
+                  t('mobile.expired')
+                ) : devices && devices.activeCode !== pairing.code ? (
+                  t('mobile.codeUsed')
+                ) : (
+                  <>
+                    {t('mobile.code')}{' '}
+                    <strong className="font-mono text-lg tracking-widest select-all">
+                      {pairing.code}
+                    </strong>
+                    <span className="ml-6 text-text-muted">
+                      {t('mobile.until', {
+                        time: new Date(pairing.expiresAt).toLocaleTimeString(lang, {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        }),
+                      })}
+                    </span>
+                  </>
+                )}
+              </div>
+            </>
+          )}
         </>
       )}
       {pairing && devices && devices.pending.length > 0 && (
