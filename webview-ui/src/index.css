@@ -111,6 +111,13 @@
   --usage-share-4: #ffb547;
   --usage-share-5: #8a8fb3;
   --usage-now-border: #3fb68b;
+  --now-badge-fg: #14141f;
+  --heat-1: #4aa8ff;
+  --heat-2: #ffd23a;
+  --heat-3: #ff3b1a;
+  --heat-glow-2: #e8b020;
+  --heat-glow-3: #ff8a1a;
+  --now-badge-error-fg: #ffffff;
   --strip-fail: #ff5c6a;
   --strip-edit: #3fd07a;
   --strip-run: #ffb547;
@@ -212,6 +219,9 @@
   --usage-share-4: #c27a00;
   --usage-share-5: #7a7f9a;
   --usage-now-border: #1f8a4c;
+  --heat-1: #1f6fd1;
+  --heat-2: #b07800;
+  --heat-3: #d01a10;
   --strip-fail: #d12e3c;
   --strip-edit: #1f8a4c;
   --strip-run: #c27a00;
@@ -479,6 +489,118 @@
   .transcript-status-busy {
     animation: none;
     background-color: color-mix(in srgb, var(--status-color) 12%, transparent);
+  }
+}
+
+/* Usage panel → Now rows (UsagePanel NowRow): working = the title beats like a heart,
+   waiting = amber and slowly blinking, error = red, done = a green check that pops once. */
+.now-working {
+  color: var(--color-text);
+  display: inline-block;
+  transform-origin: left center;
+  animation: now-heartbeat 1.6s ease-in-out infinite;
+}
+@keyframes now-heartbeat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  10% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+  20% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+}
+.now-waiting {
+  color: var(--transcript-status-waiting);
+  animation: now-blink 2s ease-in-out infinite;
+}
+@keyframes now-blink {
+  50% {
+    opacity: 0.4;
+  }
+}
+.now-error {
+  color: var(--color-status-error);
+  font-weight: 700;
+}
+.now-chip {
+  flex-shrink: 0;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--now-badge-fg);
+}
+.now-chip-waiting {
+  background: var(--transcript-status-waiting);
+}
+.now-chip-error {
+  background: var(--color-status-error);
+  color: var(--now-badge-error-fg);
+}
+.now-chip-done {
+  background: var(--color-status-success);
+  animation: now-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes now-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+.heat-0 {
+  color: var(--color-text-muted);
+}
+.heat-1 {
+  color: var(--heat-1);
+}
+.heat-2 {
+  color: var(--heat-2);
+  --heat-glow: var(--heat-glow-2);
+}
+.heat-3 {
+  color: var(--heat-3);
+  font-weight: 700;
+  --heat-glow: var(--heat-glow-3);
+}
+/* Hot and still running: the rate flickers like the character's flame. */
+.heat-flame {
+  animation: heat-flame 0.9s steps(3) infinite;
+}
+@keyframes heat-flame {
+  0%,
+  100% {
+    text-shadow:
+      0 0 2px var(--heat-glow),
+      0 -1px 4px var(--heat-glow);
+  }
+  33% {
+    text-shadow:
+      0 0 3px var(--heat-glow),
+      1px -3px 6px var(--heat-glow);
+  }
+  66% {
+    text-shadow:
+      0 0 2px var(--heat-glow),
+      -1px -2px 5px var(--heat-glow);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heat-flame,
+  .now-working,
+  .now-waiting,
+  .now-chip-done {
+    animation: none;
   }
 }
 

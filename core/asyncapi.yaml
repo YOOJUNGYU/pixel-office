@@ -1384,6 +1384,9 @@ components:
         fail:
           type: boolean
           description: A tool result just failed (sent for a few seconds only).
+        halted:
+          type: boolean
+          description: This PC's own agents only (never sent to peers) — the turn stopped on an API/provider error.
         diff:
           $ref: '#/components/schemas/AgentDiff'
         heat:

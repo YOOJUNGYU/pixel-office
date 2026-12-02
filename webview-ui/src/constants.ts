@@ -899,11 +899,6 @@ export const LIMIT_PACE_MIN_ELAPSED = 0.05;
 export const LIMIT_PACE_WARN_PTS = 10;
 /** A limit report older than this is labelled with its age (another PC may have used more since). */
 export const LIMIT_STALE_SEC = 600;
-/** The session window's activity strip: this many minutes, one cell each; its height (px). */
-export const ACTIVITY_STRIP_MINUTES = 30;
-export const ACTIVITY_STRIP_HEIGHT_PX = 6;
-/** It re-reads the clock this often (a new minute slides the cells). */
-export const ACTIVITY_STRIP_TICK_MS = 15_000;
 /** localStorage key: this viewer's transcript content zoom, %. */
 export const TRANSCRIPT_ZOOM_KEY = 'pixel-office.transcript.zoom';
 /** A tool input/result longer than this many lines is folded behind [더 보기]. */
@@ -949,13 +944,6 @@ export const USAGE_TOKEN_COLORS = {
   cacheCreate: 'var(--usage-cache-create)',
   cacheRead: 'var(--usage-cache-read)',
 } as const;
-/** Burn-rate dot of a now-panel row, by burn tier (0 = calm). */
-export const USAGE_BURN_DOT = [
-  'var(--color-text-muted)',
-  USAGE_BURN_COLORS[1],
-  USAGE_FLAME_GOLD[2],
-  USAGE_FLAME_FIRE[1],
-] as const;
 /** Share-bar segments (projects/models/providers) cycle through these. */
 export const USAGE_SHARE_COLORS = [
   'var(--usage-share-1)',

@@ -1,6 +1,8 @@
 // OS notifications, decided here on the server (so they work with no window open):
 // - join/leave of the public office: diff of consecutive ticks' people by peerId;
-// - this PC's own main agents: waiting for an answer (❗ / ask) and turn finished;
+// - this PC's own main agents: waiting for an answer (❗ / ask), all work finished (once,
+//   never for a subagent/shell alone), stopped on an error; a user interrupt says nothing.
+//   The phone's alerts come from the same events (onAgent), so both always agree;
 // Pure watchers driven by `Notifier.tick` every SNAPSHOT_INTERVAL_MS (cli.ts); the
 // body goes to the tray helper (tray.ts, base64 on its stdin) or, without one, the log.
 import type { AgentView } from '../../../core/src/lan.js';
@@ -83,14 +85,18 @@ export class PresenceWatcher {
 }
 
 export interface AgentEvent {
-  kind: 'waiting' | 'done';
+  kind: 'waiting' | 'done' | 'error';
   /** `Claude #1`, as the office's name tag. */
   label: string;
-  /** waiting: what it waits on (command, file…), '' if none. */
+  /** waiting: what it waits on (command, file…); error: the error message; '' if none. */
   context: string;
+  /** done: the provider's completion time (a stable key for the phone), else unset. */
+  at?: number;
   /** LOCAL ONLY (Scanner.info): session title / prompt and project folder. */
   title?: string;
   folder?: string;
+  /** done: the agent's last reply (LOCAL ONLY), for the phone's alert body. */
+  reply?: string;
 }
 
 const waiting = (v: AgentView): boolean => v.permission || v.act === 'ask';
@@ -98,16 +104,26 @@ const waiting = (v: AgentView): boolean => v.permission || v.act === 'ask';
  *  starting right away never shows as finished — the same moment the office shows it. */
 const idle = (v: AgentView): boolean => v.room === 'lounge' && v.act === 'idle';
 
+interface Seen {
+  waiting: boolean;
+  idle: boolean;
+  completedAt?: number;
+  stopped: boolean;
+}
+
 /**
  * This PC's main agents (subagents/shells are not announced themselves). An agent seen
  * for the first time is the baseline (also everything at start); a closed session just
- * disappears. waiting: false→true once per wait; done: the main's OWN busy→idle, once per
- * turn, and only when every subagent/shell of that session is idle or gone by then. A
- * child finishing never announces anything: the main picks its result up and goes on, so
- * the session is done when that later turn of the main ends.
+ * disappears. waiting: false→true once per wait. A turn's end is the main's OWN busy→idle
+ * or its completion marker moving (a turn quicker than a tick), once per turn:
+ * - stopped on an error → error (whatever its children do: nothing will pick them up);
+ * - stopped by the user (Esc / aborted) → nothing (they are at the PC);
+ * - else done, only when every subagent/shell of that session is idle or gone by then. A
+ *   child finishing never announces anything: the main picks its result up and goes on,
+ *   so the session is done when that later turn of the main ends.
  */
 export class AgentWatcher {
-  private last = new Map<string, { waiting: boolean; idle: boolean }>();
+  private last = new Map<string, Seen>();
 
   private readonly requests = new Map<string, { seen: Set<string>; lastSeen: number }>();
   constructor(private readonly startedAt = Date.now()) {}
@@ -118,13 +134,18 @@ export class AgentWatcher {
     nowMs = Date.now(),
   ): (AgentEvent & { id: string; requestKey?: string })[] {
     const out: (AgentEvent & { id: string; requestKey?: string })[] = [];
-    const next = new Map<string, { waiting: boolean; idle: boolean }>();
+    const next = new Map<string, Seen>();
     // ponytail: a turn that ends while a child runs and is never resumed says nothing (Claude resumes on the child's result)
     const busyKids = new Set(views.filter((c) => !idle(c)).map((c) => c.parentId));
     for (const v of views) {
       // a peer's agent (an office snapshot entry carries `peer`) is never ours to announce
       if (v.kind !== 'main' || 'peer' in v) continue;
-      const now = { waiting: waiting(v), idle: idle(v) };
+      const now: Seen = {
+        waiting: waiting(v),
+        idle: idle(v),
+        completedAt: v.completedAt,
+        stopped: !!v.stopped,
+      };
       const prev = this.last.get(v.id);
       next.set(v.id, now);
       let newWait = now.waiting && !!prev && !prev.waiting;
@@ -140,8 +161,23 @@ export class AgentWatcher {
       }
       if (!prev && !newWait) continue;
       const label = `${v.provider === 'claude' ? 'Claude' : 'Codex'} #${v.num.toString()}`;
-      const finished = !!prev && now.idle && !prev.idle && !busyKids.has(v.id);
-      const kind = newWait ? 'waiting' : finished ? 'done' : null;
+      const ended =
+        !!prev &&
+        now.idle &&
+        (!prev.idle ||
+          (now.completedAt !== undefined && now.completedAt !== prev.completedAt) ||
+          (now.stopped && !prev.stopped));
+      const kind = newWait
+        ? 'waiting'
+        : !ended
+          ? null
+          : v.stopped
+            ? v.stopped.error
+              ? 'error'
+              : null
+            : busyKids.has(v.id)
+              ? null
+              : 'done';
       if (!kind) continue;
       const { title, folder } = info(v.id) ?? {};
       out.push({
@@ -149,7 +185,14 @@ export class AgentWatcher {
         ...(newWait && v.request && { requestKey: v.request.key }),
         kind,
         label,
-        context: kind === 'waiting' && v.permission ? v.target : '',
+        context:
+          kind === 'waiting' && v.permission
+            ? v.target
+            : kind === 'error'
+              ? (v.stopped?.text ?? '')
+              : '',
+        ...(kind !== 'waiting' && v.completedAt !== undefined && { at: v.completedAt }),
+        ...(kind === 'done' && v.reason && { reply: v.reason }),
         ...(title && { title }),
         ...(folder && { folder }),
       });
@@ -192,17 +235,27 @@ export function agentText(lang: NotifyLang, e: AgentEvent, short = false): strin
   const ctx = e.context ? ` (${clip(e.context, NOTIFY_CONTEXT_MAX)})` : '';
   const head = e.folder ? `${e.label} · ${clip(e.folder, NOTIFY_NAME_MAX)}` : e.label;
   const ko = lang === 'ko';
-  if (!e.title) {
-    if (e.kind === 'waiting')
-      return ko ? `${head} — 응답을 기다립니다${ctx}` : `${head} is waiting for you${ctx}`;
-    return ko ? `${head} — 작업을 마쳤습니다` : `${head} finished its work`;
-  }
   const verb =
-    e.kind === 'waiting'
-      ? (ko ? '응답을 기다립니다' : 'waiting for you') + ctx
-      : ko
-        ? '작업을 마쳤습니다'
-        : 'finished';
+    (e.kind === 'waiting'
+      ? ko
+        ? '응답을 기다립니다'
+        : 'waiting for you'
+      : e.kind === 'error'
+        ? ko
+          ? '오류로 멈췄습니다'
+          : 'stopped on an error'
+        : ko
+          ? '작업을 마쳤습니다'
+          : 'finished') + (e.kind === 'done' ? '' : ctx);
+  if (!e.title) {
+    if (ko) return `${head} — ${verb}`;
+    const en = {
+      waiting: 'is waiting for you',
+      done: 'finished its work',
+      error: 'stopped on an error',
+    };
+    return `${head} ${en[e.kind]}${e.kind === 'done' ? '' : ctx}`;
+  }
   return short
     ? `${e.label} · ${clip(e.title, NOTIFY_TITLE_SHORT_MAX)} — ${verb}`
     : `${head}\n${clip(e.title, NOTIFY_TITLE_MAX)} — ${verb}`;
@@ -227,7 +280,9 @@ export class Notifier {
       settings(): NotifySettings;
     },
     private readonly out: { lang: NotifyLang; notify(body: string): boolean },
-    private readonly onWaiting?: (
+    /** Every agent event, whatever the desktop settings (the phone has its own switch). */
+    private readonly onAgent?: (
+      kind: AgentEvent['kind'],
       id: string,
       label: string,
       key: string,
@@ -247,12 +302,17 @@ export class Notifier {
     const events = this.agents.apply(local.notificationViews(), (id) => local.info(id), now);
     if (change.joined.length + change.left.length + events.length === 0) return;
     for (const event of events)
-      if (event.kind === 'waiting')
-        this.onWaiting?.(event.id, event.label, event.requestKey ?? String(now), {
+      this.onAgent?.(
+        event.kind,
+        event.id,
+        event.label,
+        event.requestKey ?? String(event.at ?? now),
+        {
           title: event.title,
           folder: event.folder,
-          detail: event.context,
-        });
+          detail: event.kind === 'done' ? event.reply : event.context,
+        },
+      );
     const { lang } = this.out;
     const settings = this.src.settings();
     for (const body of settings.presence ? presenceText(lang, change) : []) this.send(body);

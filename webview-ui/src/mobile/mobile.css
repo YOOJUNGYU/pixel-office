@@ -232,6 +232,19 @@
   background: var(--color-bg);
   border: 2px solid var(--color-border);
 }
+/* Cards, the waiting note and the input under a session: one even gap between them and the
+   same space above as below (their own padding/margin would add up). */
+.mobile-dock {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.mobile-dock > :is(.mobile-note, .mobile-composer) {
+  padding: 0;
+}
+.mobile-dock > .mobile-approval {
+  margin: 0;
+}
 .mobile-composer p {
   display: block;
   font-size: 12px;

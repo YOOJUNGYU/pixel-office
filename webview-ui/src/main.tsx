@@ -9,6 +9,7 @@ import { ReplacedPanel } from './lan/ReplacedPanel.js';
 import { ServerPanel } from './lan/ServerPanel.js';
 import { TranscriptWindow } from './lan/TranscriptWindow.js';
 import { popoutFind, popoutId } from './lan/transcriptWindows.js';
+import { Composer } from './mobile/Composer.js';
 import { initPwa } from './pwa.js';
 import { isBrowserRuntime } from './runtime';
 
@@ -24,7 +25,7 @@ async function main() {
   if (popout !== null) {
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
-        <TranscriptWindow id={popout} find={popoutFind()} />
+        <TranscriptWindow id={popout} find={popoutFind()} footer={<Composer id={popout} />} />
       </StrictMode>,
     );
     return;

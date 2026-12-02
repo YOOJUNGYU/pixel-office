@@ -140,6 +140,34 @@ it('exports the same public CA on desktop and phone and reports host trust separ
       headers: { Origin: 'https://other.example' },
     });
     expect(denied.status).toBe(403);
+    // Allowed folders for phone sessions: picked from a folder listing, kept in config.json.
+    vi.stubEnv('HOME', dir);
+    mkdirSync(path.join(dir, 'proj'));
+    mkdirSync(path.join(dir, '.hidden'));
+    const browse = (await (
+      await fetch(base + '/api/mobile/browse?path=' + encodeURIComponent(dir))
+    ).json()) as { dirs: string[] };
+    expect(browse).toMatchObject({ path: dir, parent: path.dirname(dir), home: dir, more: false });
+    expect(browse.dirs).toContain('proj');
+    expect(browse.dirs).not.toContain('.hidden');
+    expect(await (await fetch(base + '/api/mobile/browse?path=relative')).json()).toMatchObject({
+      path: dir,
+    });
+    expect((await fetch(base + '/api/mobile/browse?path=/nope/none')).status).toBe(404);
+    const setRoots = (roots: unknown) =>
+      fetch(base + '/api/mobile/folders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roots }),
+      });
+    expect((await setRoots(['relative'])).status).toBe(400);
+    expect(await (await setRoots(['/nope/none'])).json()).toEqual({
+      error: 'missing',
+      path: '/nope/none',
+    });
+    const proj = path.join(dir, 'proj');
+    expect(await (await setRoots([proj + '/', proj])).json()).toEqual({ roots: [proj] });
+    expect(await (await fetch(base + '/api/mobile/folders')).json()).toEqual({ roots: [proj] });
     const phone = await mobileServer(
       opts,
       dir,
@@ -691,3 +719,31 @@ it.skipIf(!existsSync(CHANNEL_BUNDLE) || process.platform === 'win32')(
     }
   },
 );
+
+it('serves the session input API to this PC only (the transcript window)', async () => {
+  const desktop = await createHttpServer({
+    adapter: new FileStateAdapter(),
+    logger: false,
+    port: 0,
+    prompts: new MobilePrompts(() => undefined, { roots: () => [] }),
+  });
+  const base = 'http://127.0.0.1:' + String(desktop.port);
+  try {
+    expect(await (await fetch(base + '/api/prompt?id=x')).json()).toEqual({ mode: 'read' });
+    expect(await (await fetch(base + '/api/folders')).json()).toMatchObject({ configured: false });
+    const foreign = await fetch(base + '/api/prompt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+      body: JSON.stringify({ id: 'x', text: 'hi', request: randomUUID() }),
+    });
+    expect(foreign.status).toBe(403);
+    const readOnly = await fetch(base + '/api/prompt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 'x', text: 'hi', request: randomUUID() }),
+    });
+    expect(await readOnly.json()).toEqual({ error: 'read-only' });
+  } finally {
+    await desktop.app.close();
+  }
+});

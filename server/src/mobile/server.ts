@@ -9,10 +9,10 @@ import type { WebSocket } from 'ws';
 import { handleTranscriptMessage } from '../clientMessageHandler.js';
 import { SNAPSHOT_INTERVAL_MS } from '../constants.js';
 import type { TranscriptService } from '../lan/transcript.js';
-import { uuid } from './claudeChannel.js';
 import { MobileDevices, validSubscription } from './devices.js';
 import type { MobileIdentity } from './netbird.js';
-import { MobilePrompts } from './prompts.js';
+import { promptRoutes } from './promptRoutes.js';
+import type { MobilePrompts } from './prompts.js';
 
 export interface MobileOptions {
   origin: string;
@@ -137,114 +137,7 @@ export async function mobileServer(
       ? devices.test(device, options.origin).then((sent) => ({ ok: true, sent }))
       : { ok: true };
   });
-  app.get('/api/prompt', (req) => prompts.status(String((req.query as { id?: string }).id ?? '')));
-  app.post('/api/permission', async (req, reply) => {
-    const { id, request, behavior } = (req.body ?? {}) as Record<string, unknown>;
-    if (
-      typeof id !== 'string' ||
-      typeof request !== 'string' ||
-      !/^[a-z]{5}$/.test(request) ||
-      (behavior !== 'allow' && behavior !== 'deny')
-    )
-      return reply.code(400).send();
-    try {
-      await prompts.decide(id, request, behavior);
-      return { ok: true };
-    } catch {
-      return reply.code(409).send({ error: 'delivery-failed' });
-    }
-  });
-  app.post('/api/answer', async (req, reply) => {
-    const { id, request, answers } = (req.body ?? {}) as Record<string, unknown>;
-    if (
-      typeof id !== 'string' ||
-      typeof request !== 'string' ||
-      !/^[a-z]{5}$/.test(request) ||
-      !answers ||
-      typeof answers !== 'object' ||
-      Object.values(answers).some((a) => typeof a !== 'string')
-    )
-      return reply.code(400).send();
-    try {
-      await prompts.answer(id, request, answers as Record<string, string>);
-      return { ok: true };
-    } catch {
-      return reply.code(409).send({ error: 'delivery-failed' });
-    }
-  });
-  app.post('/api/prompt', async (req, reply) => {
-    const { id, text, request } = (req.body ?? {}) as Record<string, unknown>;
-    if (
-      typeof id !== 'string' ||
-      typeof text !== 'string' ||
-      !text.trim() ||
-      text.includes('\0') ||
-      Buffer.byteLength(text) > 24000 ||
-      typeof request !== 'string' ||
-      !uuid.test(request)
-    )
-      return reply.code(400).send();
-    try {
-      return {
-        status: await prompts.send(devices.identify(req.headers.cookie)!, request, id, text),
-      };
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : '';
-      return reply.code(409).send({
-        error: [
-          'busy',
-          'request-conflict',
-          'read-only',
-          'missing-cli',
-          'unsupported-account',
-          'missing-folder',
-        ].includes(reason)
-          ? reason
-          : 'delivery-failed',
-      });
-    }
-  });
-  app.get('/api/folders', async (req, reply) => {
-    const { at } = req.query as { at?: unknown };
-    if (at !== undefined && typeof at !== 'string') return reply.code(400).send();
-    try {
-      return await prompts.folders(at);
-    } catch {
-      return reply.code(404).send({ error: 'missing-folder' });
-    }
-  });
-  app.post('/api/session', async (req, reply) => {
-    const { folder, provider, mode, text, request } = (req.body ?? {}) as Record<string, unknown>;
-    if (
-      typeof folder !== 'string' ||
-      (provider !== 'claude' && provider !== 'codex') ||
-      typeof mode !== 'string' ||
-      typeof text !== 'string' ||
-      !text.trim() ||
-      text.includes('\0') ||
-      Buffer.byteLength(text) > 24000 ||
-      typeof request !== 'string' ||
-      !uuid.test(request)
-    )
-      return reply.code(400).send();
-    try {
-      const device = devices.identify(req.headers.cookie)!;
-      return { status: await prompts.start(device, request, folder, provider, mode, text) };
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : '';
-      return reply.code(409).send({
-        error: [
-          'busy',
-          'request-conflict',
-          'missing-cli',
-          'unsupported-account',
-          'missing-folder',
-        ].includes(reason)
-          ? reason
-          : 'delivery-failed',
-      });
-    }
-  });
+  promptRoutes(app, prompts, (req) => devices.identify(req.headers.cookie)!);
   app.get('/ws/mobile', { websocket: true }, (socket, req) => {
     const id = devices.identify(req.headers.cookie);
     if (!id) return socket.terminate();

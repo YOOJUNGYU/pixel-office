@@ -231,6 +231,17 @@ export async function main(boot = true): Promise<void> {
       ? new MobileDevices(mobileDir)
       : undefined;
   let pushOrigin = origin || 'https://yoojungyu.github.io/pixel-office/';
+  // Session input (prompts, approvals, answers, new sessions): one instance for the phone and
+  // the desktop page, so a session's busy/running guard covers both.
+  const prompts = new MobilePrompts((id) => sources.transcriptOf(id), {
+    state: (id) => {
+      const v = scanner.views().find((x) => x.id === id);
+      return (
+        v && (v.permission || v.act === 'ask' ? 'waiting' : v.act === 'idle' ? 'idle' : 'working')
+      );
+    },
+    roots: () => readConfig().mobileFolders,
+  });
   const mobile = async (pairing: boolean): Promise<MobileOptions | undefined> => {
     let connection: Pick<MobileOptions, 'origin' | 'host' | 'key' | 'cert' | 'identity'>;
     if (origin) {
@@ -260,16 +271,7 @@ export async function main(boot = true): Promise<void> {
       ...connection,
       port,
       devices,
-      prompts: new MobilePrompts((id) => sources.transcriptOf(id), {
-        state: (id) => {
-          const v = scanner.views().find((x) => x.id === id);
-          return (
-            v &&
-            (v.permission || v.act === 'ask' ? 'waiting' : v.act === 'idle' ? 'idle' : 'working')
-          );
-        },
-        roots: () => readConfig().mobileFolders,
-      }),
+      prompts,
       snapshot: () => ({
         type: 'officeSnapshot',
         selfPeerId: lan.self().id,
@@ -278,7 +280,7 @@ export async function main(boot = true): Promise<void> {
     };
   };
   function notifyPhone(
-    kind: 'done' | 'waiting',
+    kind: 'done' | 'waiting' | 'error',
     id: string,
     label: string,
     key: string,
@@ -289,8 +291,6 @@ export async function main(boot = true): Promise<void> {
         .notify(kind, id, label, key, pushOrigin, note)
         .catch((err) => console.error('[Pixel Office] mobile notification:', err));
   }
-  scanner.onTurnDone = (id, label, at, reply) =>
-    notifyPhone('done', id, label, String(at), { ...scanner.info(id), detail: reply });
   const pins = new KnownPeers();
   const udpPort = Number(process.env[UDP_PORT_ENV]) || LAN_UDP_PORT;
   const udpTargets = process.env[UDP_TARGETS_ENV]?.split(',').filter(Boolean);
@@ -449,6 +449,7 @@ export async function main(boot = true): Promise<void> {
       autostart: { get: () => getAutostart(), set: (on) => setAutostart(on) },
       transcripts,
       mobile,
+      prompts,
       usage,
       arcade,
       relay: relay
@@ -488,7 +489,7 @@ export async function main(boot = true): Promise<void> {
         },
       },
       tray,
-      (id, label, key, note) => notifyPhone('waiting', id, label, key, note),
+      (kind, id, label, key, note) => notifyPhone(kind, id, label, key, note),
     );
     setInterval(() => {
       void (async () => {

@@ -56,6 +56,9 @@ export interface SessionState {
   turnEnded: boolean;
   /** Provider-confirmed completion of the current turn (never an idle timeout or cancellation). */
   completedAt?: number;
+  /** How the current turn stopped other than by finishing: an API/provider error (with its
+   *  message, LOCAL ONLY: notifications) or the user's interrupt. Cleared by a new turn. */
+  stopped?: { error: boolean; text: string };
   /** Subagent: talking with its parent until then (ms epoch); 0 = not talking. */
   talkUntil: number;
   /** Claude main: SendMessage sent to this agent id at `at`, not yet matched to a tracked subagent. */
@@ -423,6 +426,7 @@ export function toViews(s: SessionState, brief = false, now = 0): AgentView[] {
   if (s.act !== 'idle') self.ageSec = ageOf(s.actSince, now);
   if (s.todo) self.todo = { ...s.todo };
   if (now < s.failUntil) self.fail = true;
+  if (!brief && s.stopped?.error && s.act === 'idle') self.halted = true;
   if (s.diff.add || s.diff.del) self.diff = { ...s.diff };
   // Context window use: numbers only, shared with LAN peers too (since 1.0.65).
   if (s.local.context) self.ctx = { ...s.local.context };

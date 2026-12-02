@@ -1,3 +1,5 @@
+import './mobile.css';
+
 import { useEffect, useRef, useState } from 'react';
 
 import { t } from '../i18n.js';

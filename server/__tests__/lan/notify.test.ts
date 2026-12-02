@@ -12,7 +12,7 @@ import {
   presenceText,
   PresenceWatcher,
 } from '../../src/lan/notify.js';
-import type { AgentInfo } from '../../src/lan/scanner.js';
+import type { AgentInfo, NotificationView } from '../../src/lan/scanner.js';
 import { Scanner } from '../../src/lan/scanner.js';
 
 /** A Scanner that reports given views/infos (the Notifier only accepts a real Scanner). */
@@ -192,6 +192,38 @@ describe('AgentWatcher (my own agents)', () => {
     expect(agentText('en', { kind: 'done', label: 'Codex #2', context: '' })).toBe(
       'Codex #2 finished its work',
     );
+    expect(agentText('ko', { kind: 'error', label: 'Claude #1', context: 'API Error: 529' })).toBe(
+      'Claude #1 — 오류로 멈췄습니다 (API Error: 529)',
+    );
+  });
+
+  it('a turn quicker than a tick: the completion marker moving is the end, once', () => {
+    const w = new AgentWatcher();
+    const at = (completedAt: number) => ({ ...agent(idle), completedAt }) as NotificationView;
+    w.apply([at(1)]);
+    expect(w.apply([at(2)])).toEqual([
+      { id: 's1', kind: 'done', label: 'Claude #1', context: '', at: 2 },
+    ]);
+    expect(w.apply([at(2)])).toEqual([]);
+  });
+
+  it('error: stopped on an API error says so (children or not); an interrupt says nothing', () => {
+    const w = new AgentWatcher();
+    const sub = agent({ id: 's1/sub/x', kind: 'subagent', num: 0, parentId: 's1', act: 'read' });
+    w.apply([agent(), sub]);
+    const failed = {
+      ...agent(idle),
+      completedAt: 5,
+      stopped: { error: true, text: 'API Error: overloaded' },
+    } as NotificationView;
+    expect(w.apply([failed, sub])).toEqual([
+      { id: 's1', kind: 'error', label: 'Claude #1', context: 'API Error: overloaded', at: 5 },
+    ]);
+    expect(w.apply([failed, sub])).toEqual([]);
+    w.apply([agent()]);
+    const esc = { ...agent(idle), stopped: { error: false, text: '' } } as NotificationView;
+    expect(w.apply([esc])).toEqual([]);
+    expect(w.apply([esc])).toEqual([]);
   });
 });
 

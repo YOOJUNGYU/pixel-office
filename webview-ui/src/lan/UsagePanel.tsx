@@ -5,13 +5,13 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { OfficeAgent } from '../../../core/src/lan.js';
+import { heatOf } from '../../../core/src/lan.js';
 import type { UsageLimit, UsageLoaded, UsageRange } from '../../../core/src/messages.js';
 import {
   LAN_PROVIDER_BADGE_FG,
   LAN_PROVIDER_COLORS,
   LIMIT_PACE_WARN_PTS,
   LIMIT_STALE_SEC,
-  USAGE_BURN_DOT,
   USAGE_CACHE_H,
   USAGE_DAILY_H,
   USAGE_MODEL_COLORS,
@@ -31,7 +31,7 @@ import { DayBars, HBars, ShareBar, Swatch } from './UsageCharts.js';
 import { hitRate } from './usageCharts.js';
 import { cacheChipText, limitPace, spanText, windowName } from './usageLimits.js';
 import { useResizable } from './usagePanelSize.js';
-import { burnTier, modelFamily, modelLabel, tokensText } from './usageSignals.js';
+import { modelFamily, modelLabel, tokensText } from './usageSignals.js';
 
 const RANGES: UsageRange[] = ['7d', '30d', 'all'];
 
@@ -311,20 +311,33 @@ function LimitRow({ l }: { l: UsageLimit }) {
   );
 }
 
+const NOW_MARK = { waiting: '?', error: '!', done: '✓', working: '' } as const;
+
+/** What a live row shows: stopped on an error, waiting for me, working, or done (idle). */
+const nowState = (a: OfficeAgent): 'error' | 'waiting' | 'working' | 'done' =>
+  a.halted
+    ? 'error'
+    : a.permission || a.act === 'ask'
+      ? 'waiting'
+      : a.act !== 'idle'
+        ? 'working'
+        : 'done';
+
 function NowRow({ a, parent }: { a: OfficeAgent; parent?: OfficeAgent }) {
   const u = a.usage;
   const family = modelFamily(u?.model);
   const num = (parent ?? a).num;
+  const state = nowState(a);
+  // One colour for how hot the session runs: fast burn or a big total, whichever is higher
+  // (the character's flame and size tiers); 2+ flickers like a flame while it is not done.
+  const h = heatOf(u?.tokens ?? 0, u?.rate ?? 0);
+  const heat = Math.max(h.burn, h.size);
   return (
     <button
       onClick={() => openPopout(a.id)}
       className="flex items-center gap-6 w-full min-w-0 py-2 text-left text-sm bg-transparent border-0 cursor-pointer hover:bg-btn-hover"
       style={{ paddingLeft: parent ? 20 : 0 }}
     >
-      <span
-        className="inline-block shrink-0 w-8 h-8"
-        style={{ background: USAGE_BURN_DOT[burnTier(u)] }}
-      />
       {parent ? (
         <span className="shrink-0 font-bold">
           └ {tagBadge(a)} #{num}
@@ -340,7 +353,16 @@ function NowRow({ a, parent }: { a: OfficeAgent; parent?: OfficeAgent }) {
           <span className="shrink-0 font-bold">#{num}</span>
         </>
       )}
-      <span className="truncate text-text-muted" title={a.title}>
+      {state !== 'working' && (
+        <span key={state} data-now-state={state} className={`now-chip now-chip-${state}`}>
+          {NOW_MARK[state]} {t(`usage.state.${state}`)}
+        </span>
+      )}
+      <span
+        data-now-title={state}
+        className={`truncate ${state === 'done' ? 'text-text-muted' : `now-${state}`}`}
+        title={a.title}
+      >
         {a.title ?? ''}
       </span>
       <span className="ml-auto shrink-0 flex items-center gap-8">
@@ -355,7 +377,10 @@ function NowRow({ a, parent }: { a: OfficeAgent; parent?: OfficeAgent }) {
           </span>
         )}
         <span className="font-mono">{tokensText(u?.tokens ?? 0)}</span>
-        <span className="w-[72px] text-right font-mono text-text-muted">
+        <span
+          data-heat={heat}
+          className={`w-[72px] text-right font-mono heat-${heat}${heat >= 2 && state !== 'done' ? ' heat-flame' : ''}`}
+        >
           {t('usage.rate', { n: tokensText(u?.rate ?? 0) })}
         </span>
       </span>

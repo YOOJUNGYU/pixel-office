@@ -1,5 +1,7 @@
 import { X509Certificate } from 'node:crypto';
-import { stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { readdir, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import * as path from 'node:path';
 
 import fastifyStatic from '@fastify/static';
@@ -29,6 +31,7 @@ import {
   AVATAR_SEND_DELAY_MS,
   LOOPBACK_ADDRESSES,
   LOOPBACK_HOSTNAMES,
+  MOBILE_FOLDER_LIST_MAX,
   MOBILE_FOLDER_PATH_MAX,
   MOBILE_FOLDER_ROOTS_MAX,
   PING_APP,
@@ -44,6 +47,8 @@ import { APP_VERSION } from './lan/updater.js';
 import type { UsageIndex } from './lan/usage.js';
 import { roomColorsOf, sanitizeLayout } from './layoutPersistence.js';
 import { localPeerAddress, systemTrust } from './mobile/netbird.js';
+import { promptRoutes } from './mobile/promptRoutes.js';
+import type { MobilePrompts } from './mobile/prompts.js';
 import type { MobileOptions } from './mobile/server.js';
 import { mobileServer } from './mobile/server.js';
 
@@ -78,6 +83,8 @@ export interface HttpServerOptions {
   /** Token usage (local only): the page's usage panel data. */
   usage?: UsageIndex;
   mobile?: (pairing: boolean) => Promise<MobileOptions | undefined>;
+  /** Session input for the transcript windows (same API as the phone's, loopback only). */
+  prompts?: MobilePrompts;
   /** `GET /api/health?waiting`: a page showing "server is off" is polling (it reloads by itself). */
   onWaitingPage?: () => void;
   /** Internet public office relay: status for the handshake, admin kick. */
@@ -466,6 +473,7 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
       });
     return connecting;
   }
+  if (options.prompts) promptRoutes(app, options.prompts, () => 'desktop');
   if (options.mobile) {
     // Pairing codes and host trust-store inspection are desktop-only.
     app.post<{ Querystring: { reuse?: string } }>('/api/mobile/pairing', async (req, reply) => {
@@ -518,6 +526,39 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     app.get('/api/mobile/folders', async (_, reply) =>
       reply.header('Cache-Control', 'no-store').send({ roots: readConfig().mobileFolders }),
     );
+    // The folder picker for those roots: subfolders of one folder (home by default) and the
+    // places to start from (drives / WSL on Windows, / elsewhere). This PC's user only.
+    app.get<{ Querystring: { path?: string } }>('/api/mobile/browse', async (req, reply) => {
+      const raw = req.query.path;
+      const dir =
+        typeof raw === 'string' && raw.length <= MOBILE_FOLDER_PATH_MAX && path.isAbsolute(raw)
+          ? path.resolve(raw)
+          : homedir();
+      const starts =
+        process.platform === 'win32'
+          ? [
+              ...[...'CDEFGHIJKLMNOPQRSTUVWXYZ'].map((d) => d + ':\\').filter((d) => existsSync(d)),
+              ...(existsSync('\\\\wsl.localhost\\') ? ['\\\\wsl.localhost\\'] : []),
+            ]
+          : ['/'];
+      try {
+        const all = (await readdir(dir, { withFileTypes: true }))
+          .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
+          .map((d) => d.name)
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+        const parent = path.dirname(dir);
+        return reply.header('Cache-Control', 'no-store').send({
+          path: dir,
+          parent: parent === dir ? null : parent,
+          dirs: all.slice(0, MOBILE_FOLDER_LIST_MAX),
+          more: all.length > MOBILE_FOLDER_LIST_MAX,
+          home: homedir(),
+          starts,
+        });
+      } catch {
+        return reply.code(404).send({ error: 'missing', path: dir });
+      }
+    });
     app.post('/api/mobile/folders', async (req, reply) => {
       const { roots } = (req.body ?? {}) as Record<string, unknown>;
       if (

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 
 import type { OfficeAgent } from '../../../core/src/lan.js';
@@ -15,10 +16,13 @@ export function TranscriptWindow({
   id,
   find,
   onBack,
+  footer,
 }: {
   id: string;
   find?: string;
   onBack?: () => void;
+  /** Under the panel (the PC's popout: the session input). */
+  footer?: ReactNode;
 }) {
   useLang();
   useThemePref(); // follows the office window's theme (storage event in theme.ts)
@@ -51,16 +55,19 @@ export function TranscriptWindow({
 
   if (!state) return null;
   return (
-    <div className={onBack ? 'h-full min-h-0 bg-bg' : 'fixed inset-0 bg-bg'}>
-      <TranscriptPanel
-        state={state}
-        status={transcriptStatus(agent)}
-        activity={agent ? activityText(agent) : ''}
-        agent={agent}
-        onClose={onBack ?? (() => window.close())}
-        onLoadEarlier={() => loadEarlier(id)}
-        find={find}
-      />
+    <div className={`${onBack ? 'h-full min-h-0' : 'fixed inset-0'} bg-bg flex flex-col min-w-0`}>
+      <div className="flex-1 min-h-0">
+        <TranscriptPanel
+          state={state}
+          status={transcriptStatus(agent)}
+          activity={agent ? activityText(agent) : ''}
+          agent={agent}
+          onClose={onBack ?? (() => window.close())}
+          onLoadEarlier={() => loadEarlier(id)}
+          find={find}
+        />
+      </div>
+      {footer}
     </div>
   );
 }

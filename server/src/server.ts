@@ -12,6 +12,7 @@ import type { LanService } from './lan/office.js';
 import type { TranscriptService } from './lan/transcript.js';
 import type { Updater } from './lan/updater.js';
 import type { UsageIndex } from './lan/usage.js';
+import type { MobilePrompts } from './mobile/prompts.js';
 import type { MobileOptions } from './mobile/server.js';
 
 /**
@@ -47,6 +48,7 @@ export class PixelAgentsServer {
     transcripts?: TranscriptService;
     usage?: UsageIndex;
     mobile?: (pairing: boolean) => Promise<MobileOptions | undefined>;
+    prompts?: MobilePrompts;
     relay?: ClientMessageContext['relay'];
     arcade?: ClientMessageContext['arcade'];
   }): Promise<{ port: number }> {
@@ -67,6 +69,7 @@ export class PixelAgentsServer {
       transcripts: options?.transcripts,
       usage: options?.usage,
       mobile: options?.mobile,
+      prompts: options?.prompts,
       relay: options?.relay,
       arcade: options?.arcade,
     });

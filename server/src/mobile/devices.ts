@@ -162,7 +162,7 @@ export class MobileDevices {
     this.save({ ...this.state, devices });
   }
   async notify(
-    kind: 'done' | 'waiting',
+    kind: 'done' | 'waiting' | 'error',
     id: string,
     label: string,
     key: string,

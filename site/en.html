@@ -212,15 +212,15 @@
 
   <h3 id="session">Session details</h3>
   <p>Click one of your own agents, or its bubble, to open its whole session in a new window: prompts, replies, tool calls and results. For an agent resting in the lounge, click your own character and pick it from the list. A shell shows its command's output instead. This only works for your agents, and none of it leaves your PC.</p>
-  <p>Each agent gets one window; clicking again brings it to the front. Under the status line there's a strip of the last 30 minutes, one cell per minute, coloured by what happened (edit, command, read, thinking, failure). The status line also shows how full the context is, like <code>294k / 1M · 29%</code>, turning orange at 80%. A minimap on the right edge marks where the prompts, replies, edits and failures are in the whole conversation; click or drag it to scroll. <b>My prompts</b> keeps only what you typed, and Alt+↑ / Alt+↓ jumps between your prompts. The slider in the header zooms the text. Close with × or Esc.</p>
+  <p>Each agent gets one window; clicking again brings it to the front. The status line shows how full the context is, like <code>294k / 1M · 29%</code>, turning orange at 80%. A minimap on the right edge marks where the prompts, replies, edits and failures are in the whole conversation; click or drag it to scroll. <b>My prompts</b> keeps only what you typed, and Alt+↑ / Alt+↓ jumps between your prompts. The slider in the header zooms the text. Close with × or Esc. The box at the bottom sends a prompt and answers approval requests and questions (hidden while the PC is working).</p>
 
   <h3 id="phone">On your phone</h3>
   <p>Click <b>[Pair phone]</b> at the bottom of the 📊 usage panel for a QR code and an eight-digit code. Pair the phone, check the matching number and click <b>Approve</b> on the PC; the phone then shows this PC's usage and sessions. Network and certificate setup (NetBird) is in the <a href="install-en.html#mobile">install guide's phone section</a>.</p>
   <ul>
     <li><b>Sessions and prompts</b>: tap a session to read it and send a prompt from the box below. For a session that continues separately on the PC (no channel), the box's placeholder says so: an open terminal window does not see that turn.</li>
     <li><b>Tool approvals and questions</b>: a Claude session opened with <code>mobile-claude</code> (the channel) shows <b>Allow</b>/<b>Deny</b> cards for tool approvals and a question card for multiple-choice questions (AskUserQuestion): pick one, pick several or <b>type your own answer</b>. The question stays open on the PC too; whichever side answers first wins.</li>
-    <li><b>New sessions</b>: <b>＋ New session</b> at the bottom of the <b>Now</b> box on the Usage tab starts a Claude or Codex session on the PC. Working folders come only from the folders set on the PC under Pair phone → <b>Folders for new sessions</b> and their subfolders (tap a name to pick it, <b>›</b> to open it). None are set by default, so new sessions are off until you add one.</li>
-    <li><b>Alerts</b>: turn on the bell at the top right of the phone screen to get phone notifications when a session finishes or waits for you.</li>
+    <li><b>New sessions</b>: <b>＋ New session</b> at the bottom of the <b>Now</b> box on the Usage tab starts a Claude or Codex session on the PC. Working folders come only from the folders set on the PC under Pair phone → <b>Folders for new sessions</b> (picked with <b>📁 Browse…</b>) and their subfolders (tap a name to pick it, <b>›</b> to open it). None are set by default, so new sessions are off until you add one. The PC's 📊 usage panel has the same <b>＋ New session</b> row in its <b>Now</b> box, and the PC's session window takes prompts, approvals and answers at the bottom just like the phone.</li>
+    <li><b>Alerts</b>: turn on the bell at the top right of the phone screen to get phone notifications when a session finishes, waits for you or stops on an error. In the usage tab's <b>Now</b> box a working session's title slowly pulses, and waiting, error and done show a tag before the title (errors in red).</li>
   </ul>
 
   <h3 id="people">People panel and notifications</h3>
@@ -228,7 +228,7 @@
   <p>Pixel Office can also send desktop notifications on Windows and Mac. They work with the window closed as long as the tray icon is running, and you can turn each kind off in Settings:</p>
   <ul>
     <li><b>Join and leave</b>: someone enters or leaves the public office.</li>
-    <li><b>Your agents</b>: a Claude or Codex session is waiting for you or has finished. "Finished" only fires when the main agent ends its own turn and all its subagents and shells are done. A subagent finishing on its own never triggers it. The notification includes the session title and project folder.</li>
+    <li><b>Your agents</b>: a Claude or Codex session is waiting for you, has finished, or stopped on an error (an API error, for example). "Finished" fires once, only when the main agent ends its own turn and all its subagents and shells are done. A subagent finishing on its own never triggers it, and neither does stopping it yourself with Esc. Phone alerts follow the same rules. The notification includes the session title and project folder.</li>
   </ul>
 
   <h3 id="more">More</h3>

@@ -40,7 +40,9 @@ self.addEventListener('push', (e) => {
   const head = [label || (ko ? '세션' : 'Session'), folder].filter(Boolean).join(' · ');
   const verb = kind === 'waiting'
     ? (ko ? '응답을 기다립니다' : 'Waiting for you')
-    : (ko ? '작업 완료' : 'Finished');
+    : kind === 'error'
+      ? (ko ? '오류로 멈췄습니다' : 'Stopped on an error')
+      : (ko ? '작업 완료' : 'Finished');
   // Title: the session's name (else its label); body: who + what happened, then what it said.
   const heading = kind === 'test' ? 'Pixel Office' : title || head;
   const body = kind === 'test'

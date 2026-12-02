@@ -210,6 +210,7 @@ export interface OfficeAgentMessage {
   ageSec?: number;
   todo?: AgentTodo;
   fail?: boolean;
+  halted?: boolean;
   diff?: AgentDiff;
   heat?: AgentHeat;
   ctx?: AgentContext;

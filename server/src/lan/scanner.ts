@@ -48,6 +48,10 @@ export { discoverRoots, parseWslList } from './roots.js';
 export interface NotificationView extends AgentView {
   /** Local only. Identifies a question or approval even when its display state fluctuates. */
   request?: { key: string; at: number };
+  /** Local only. The provider's completion marker of the current turn (a quick turn between
+   *  two ticks still moves it), and how the turn stopped otherwise (error / interrupt). */
+  completedAt?: number;
+  stopped?: { error: boolean; text: string };
 }
 
 /** What a main session is about, for this PC's own notifications. LOCAL ONLY. */
@@ -200,10 +204,7 @@ function ttl(s: SessionState): number {
 // ponytail: 폴링 기반, WSL 9P 위 수천 파일에서 느리면 루트별 간격 조정
 export class Scanner {
   private files = new Map<string, Tracked>();
-  /** A main turn ended; `reply` = its last reply text (clipped), LOCAL ONLY (the phone's alert). */
-  onTurnDone?: (id: string, label: string, completedAt: number, reply: string) => void;
   readonly observedSince: number;
-  private readonly notifiedAt = new Map<string, number>();
   /** Per file: the burn tier shown and when the rate last reached it (HEAT_BURN_HOLD_MS). */
   private burnHold = new Map<string, { burn: AgentHeat['burn']; at: number }>();
   private timers: NodeJS.Timeout[] = [];
@@ -507,6 +508,8 @@ export class Scanner {
         const { id, at, name, since } = s.pendingTool;
         views[0].request = { key: id || name + ':' + String(at ?? since), at: at ?? since };
       }
+      if (s.completedAt !== undefined) views[0].completedAt = s.completedAt;
+      if (s.stopped) views[0].stopped = s.stopped;
       return views;
     });
   }
@@ -738,26 +741,7 @@ export class Scanner {
         continue;
       }
       if (line.trim()) {
-        const previous = t.s.completedAt;
         t.apply(t.s, line, now);
-        const finished = t.s.completedAt;
-        if (
-          this.onTurnDone &&
-          this.primed &&
-          t.s.kind === 'main' &&
-          finished !== undefined &&
-          finished !== previous &&
-          finished >= this.observedSince &&
-          finished > (this.notifiedAt.get(t.s.id) ?? 0)
-        ) {
-          this.notifiedAt.set(t.s.id, finished);
-          this.onTurnDone(
-            t.s.id,
-            (t.s.provider === 'codex' ? 'Codex #' : 'Claude #') + t.s.num.toString(),
-            finished,
-            t.s.reason,
-          );
-        }
         noteAct(t.s);
       }
     }

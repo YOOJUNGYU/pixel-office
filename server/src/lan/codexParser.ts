@@ -1,6 +1,6 @@
 import type { Act, Room } from '../../../core/src/lan.js';
 import { exitCodeOf, isFailure } from '../../../core/src/lan.js';
-import { CODEX_SHELL_IDLE_MS, FAIL_SHOW_MS } from '../constants.js';
+import { CODEX_SHELL_IDLE_MS, ERROR_TEXT_MAX, FAIL_SHOW_MS } from '../constants.js';
 import type { SessionState } from './session.js';
 import {
   addDiff,
@@ -187,6 +187,7 @@ function newTurn(s: SessionState): void {
   s.turnEnded = false;
   s.pendingTool = null;
   s.completedAt = undefined;
+  s.stopped = undefined;
   s.permission = false;
   s.textOnlyAt = null;
   s.reason = '';
@@ -206,6 +207,15 @@ function onEvent(s: SessionState, p: Obj, now: number): void {
   if (p.type === 'task_complete' || p.type === 'turn_aborted') {
     setIdle(s, now);
     if (p.type === 'task_complete') s.completedAt ??= s.lineAt;
+    else s.stopped ??= { error: false, text: '' }; // interrupted (or replaced): no news
+  } else if (p.type === 'error') {
+    // A turn-ending error (stream errors that retry are `stream_error`).
+    s.stopped = {
+      error: true,
+      text: (typeof p.message === 'string' ? p.message : '').slice(0, ERROR_TEXT_MAX),
+    };
+    setIdle(s, now);
+    s.completedAt ??= s.lineAt;
   } else if (p.type === 'task_started') {
     newTurn(s);
     setThinking(s, now); // thinking until the first tool shows up

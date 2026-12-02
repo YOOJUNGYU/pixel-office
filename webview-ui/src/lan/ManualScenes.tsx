@@ -1632,19 +1632,6 @@ const scenes: Record<string, Scene> = {
               <Txt x={2} y={10} size={4.5} color="var(--transcript-status-working)">
                 ● {tr('act.edit', { t: 'login.ts' })} · 29%
               </Txt>
-              <div style={abs(2, 17, { display: 'flex', gap: 0.5 })}>
-                {Array.from({ length: 30 }, (_, i) => (
-                  <span
-                    key={i}
-                    style={{
-                      width: 2.4,
-                      height: 3,
-                      background: `var(--strip-${['read', 'edit', 'run', 'think', 'edit', 'fail'][(i * 7) % 6]})`,
-                      opacity: i > 30 - lines * 5 ? 1 : 0.15,
-                    }}
-                  />
-                ))}
-              </div>
               {rows.slice(0, lines).map(([k, s], i) => (
                 <div
                   key={i}

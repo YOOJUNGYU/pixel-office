@@ -50,6 +50,7 @@ import { RoomsPanel } from './lan/RoomsPanel.js';
 import { openPopout, usePopoutIds } from './lan/transcriptWindows.js';
 import { UpdateBanner } from './lan/UpdateBanner.js';
 import { UsagePanel } from './lan/UsagePanel.js';
+import { NewSession } from './mobile/NewSession.js';
 import { PairPhone } from './mobile/PairPhone.js';
 import { OfficeCanvas } from './office/components/OfficeCanvas.js';
 import { EditorState } from './office/editor/editorState.js';
@@ -753,7 +754,11 @@ function App() {
                 })()}
               </>
             ) : usageOpen && !officeReadOnly && !isMobile ? (
-              <UsagePanel onClose={() => setTopPanel(null)} onPairPhone={() => setTopPanel('qr')} />
+              <UsagePanel
+                onClose={() => setTopPanel(null)}
+                onPairPhone={() => setTopPanel('qr')}
+                nowFooter={<NewSession />}
+              />
             ) : qrOpen && !officeReadOnly && !isMobile ? (
               <PairPhone onClose={() => setTopPanel(null)} />
             ) : roomsOpen && offices && !officeReadOnly && !isMobile ? (

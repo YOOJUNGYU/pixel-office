@@ -2,7 +2,12 @@ import * as path from 'node:path';
 
 import type { Act, Room } from '../../../core/src/lan.js';
 import { isFailure } from '../../../core/src/lan.js';
-import { CLAUDE_CONTEXT_WINDOW, CLAUDE_CONTEXT_WINDOW_LARGE, FAIL_SHOW_MS } from '../constants.js';
+import {
+  CLAUDE_CONTEXT_WINDOW,
+  CLAUDE_CONTEXT_WINDOW_LARGE,
+  ERROR_TEXT_MAX,
+  FAIL_SHOW_MS,
+} from '../constants.js';
 import type { SessionState } from './session.js';
 import {
   addDiff,
@@ -208,12 +213,16 @@ function onUser(s: SessionState, content: unknown, now: number, meta: boolean): 
   if (!meta) notePrompt(s, text);
   endShells(s, text);
   // Esc: no turn_duration follows
-  if (text.trimStart().startsWith('[Request interrupted')) return setIdle(s, now);
+  if (text.trimStart().startsWith('[Request interrupted')) {
+    s.stopped = { error: false, text: '' };
+    return setIdle(s, now);
+  }
   if (meta || !isPrompt(text)) return;
   // new turn
   s.pendingTool = null;
   s.turnEnded = false;
   s.completedAt = undefined;
+  s.stopped = undefined;
   s.permission = false;
   s.textOnlyAt = null;
   s.reason = '';
@@ -262,6 +271,7 @@ export function applyClaudeLine(s: SessionState, line: string, now: number): voi
     message?: { content?: unknown; usage?: Record<string, unknown>; stop_reason?: unknown };
     permissionMode?: unknown;
     isMeta?: unknown;
+    isApiErrorMessage?: unknown;
     cwd?: unknown;
     customTitle?: unknown;
     aiTitle?: unknown;
@@ -296,6 +306,12 @@ export function applyClaudeLine(s: SessionState, line: string, now: number): voi
   if (rec.type === 'assistant' && Array.isArray(content)) {
     onAssistant(s, content, now, rec.message?.stop_reason === 'tool_use');
     if (rec.message?.stop_reason === 'end_turn') s.completedAt ??= s.lineAt;
+    // Claude Code gave up on the API (retries exhausted, auth, overload…): the turn stops here.
+    if (rec.isApiErrorMessage === true) {
+      s.stopped = { error: true, text: textOf(content).slice(0, ERROR_TEXT_MAX) };
+      setIdle(s, now);
+      s.completedAt ??= s.lineAt;
+    }
   } else if (rec.type === 'user') onUser(s, content, now, rec.isMeta === true);
   else if (rec.type === 'system' && rec.subtype === 'turn_duration') {
     setIdle(s, now);

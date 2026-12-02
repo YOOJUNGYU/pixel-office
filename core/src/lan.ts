@@ -287,6 +287,8 @@ export interface AgentView {
   todo?: AgentTodo;
   /** A tool result just failed; the sender sets it for FAIL_SHOW_MS only. */
   fail?: true;
+  /** LOCAL ONLY (never on the brief/peer path): the turn stopped on an API/provider error. */
+  halted?: true;
   /** Lines added / removed by this session's edits so far (counts only). */
   diff?: AgentDiff;
   /** Context window use (LAN peers since 1.0.65; the relay never carries views). */

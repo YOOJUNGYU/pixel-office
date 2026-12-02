@@ -5,9 +5,6 @@ import { createPortal } from 'react-dom';
 import type { OfficeAgent } from '../../../core/src/lan.js';
 import type { TranscriptEntry } from '../../../core/src/messages.js';
 import {
-  ACTIVITY_STRIP_HEIGHT_PX,
-  ACTIVITY_STRIP_MINUTES,
-  ACTIVITY_STRIP_TICK_MS,
   CONTEXT_WARN_PCT,
   LAN_KIND_BADGES,
   LAN_PROVIDER_BADGE_FG,
@@ -25,7 +22,7 @@ import {
   TRANSCRIPT_ZOOM_STEP,
 } from '../constants.js';
 import { t, useLang } from '../i18n.js';
-import { isPromptEntry, type MapMark, mapMark, STRIP_ORDER, stripCells } from './activityStrip.js';
+import { isPromptEntry, type MapMark, mapMark, STRIP_ORDER } from './activityStrip.js';
 import { badgeColors } from './badgeColors.js';
 import type { Family } from './highlight.js';
 import { highlight, languageOf } from './highlight.js';
@@ -293,7 +290,6 @@ export const TranscriptPanel = memo(function TranscriptPanel({
         </div>
       )}
       <StatusBar status={status} activity={activity} agent={agent} context={state.context} />
-      {info && info.kind !== 'shell' && <ActivityStrip entries={entries} more={state.more} />}
       {mobile && info && !shell && (
         <>
           {mapSlot &&
@@ -428,7 +424,10 @@ function StatusBar({
       )}
       {((agent && status !== 'ended') || ctx) && (
         <span className="ml-auto shrink-0 flex items-center gap-8 text-sm">
-          {agent && status !== 'ended' && <SignalText a={agent} />}
+          {agent && status !== 'ended' && (
+            // The context share shows once: the precise one from the transcript when it has it.
+            <SignalText a={ctx ? { ...agent, ctx: undefined } : agent} />
+          )}
           {ctx && (
             <span
               data-context={ctx.pct}
@@ -650,56 +649,6 @@ function Minimap({
           borderColor: 'var(--color-accent)',
         }}
       />
-    </div>
-  );
-}
-
-/** The last ACTIVITY_STRIP_MINUTES of this transcript, one cell per minute (hover = what). */
-function ActivityStrip({ entries, more }: { entries: readonly TranscriptEntry[]; more: boolean }) {
-  // The clock for the cells: ticks on its own, so an idle session's strip keeps sliding.
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), ACTIVITY_STRIP_TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
-  const cells = stripCells(entries, now, ACTIVITY_STRIP_MINUTES, more);
-  const first = Math.floor(now / 60_000) - ACTIVITY_STRIP_MINUTES + 1;
-  const clock = (m: number) =>
-    new Date(m * 60_000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const [hover, setHover] = useState<number | null>(null);
-  const cell = hover === null ? undefined : (cells[hover] ?? 'none');
-  return (
-    <div
-      data-activity-strip
-      className="relative flex gap-1 px-10 py-3 border-b-2 border-border"
-      onPointerLeave={() => setHover(null)}
-    >
-      {hover !== null && (
-        <Legend
-          head={`${t('strip.title', { n: String(ACTIVITY_STRIP_MINUTES) })} · ${clock(first + hover)} ${t(`strip.${cell ?? 'none'}`)}`}
-          items={STRIP_ORDER.map((c) => ({
-            color: `var(--strip-${c})`,
-            label: t(`strip.${c}`),
-            on: c === cell,
-          }))}
-          style={{ top: `calc(100% + ${String(LEGEND_GAP_PX)}px)`, left: 10 }}
-        />
-      )}
-      {cells.map((c, i) => (
-        <span
-          key={i}
-          data-strip={c ?? 'none'}
-          className="flex-1"
-          onPointerEnter={() => setHover(i)}
-          style={{
-            height: ACTIVITY_STRIP_HEIGHT_PX,
-            background:
-              c === 'unknown'
-                ? 'repeating-linear-gradient(90deg, var(--strip-none) 0 2px, transparent 2px 4px)'
-                : `var(--strip-${c ?? 'none'})`,
-          }}
-        />
-      ))}
     </div>
   );
 }

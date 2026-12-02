@@ -285,6 +285,8 @@ export const NOTIFY_BODY_MAX = 250;
 export const NOTIFY_TITLE_MAX = 60;
 /** …and per line when several agents are merged into one notification. */
 export const NOTIFY_TITLE_SHORT_MAX = 24;
+/** A turn-ending error's message kept for the notification (code points before clipping). */
+export const ERROR_TEXT_MAX = 200;
 /** A session's first prompt is kept (local only) up to this many chars as its fallback title. */
 export const SESSION_PROMPT_MAX = 200;
 /** A session title in this PC's own bubble header (AgentView.title, local only), code points. */

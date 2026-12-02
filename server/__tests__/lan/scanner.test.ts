@@ -26,7 +26,7 @@ import {
   sameDomain,
   statStart,
 } from '../../src/lan/liveness.js';
-import { Notifier } from '../../src/lan/notify.js';
+import { AgentWatcher, Notifier } from '../../src/lan/notify.js';
 import { LanService } from '../../src/lan/office.js';
 import { redactView } from '../../src/lan/redact.js';
 import { discoverRoots, Scanner, wslSessionsToCheck } from '../../src/lan/scanner.js';
@@ -83,7 +83,7 @@ describe('Scanner', () => {
           return true;
         },
       },
-      (id, _label, key) => calls.push(id + '/' + key),
+      (_kind, id, _label, key) => calls.push(id + '/' + key),
     );
     writeFileSync(file, ask('baseline'));
     await scanner.discover();
@@ -123,10 +123,10 @@ describe('Scanner', () => {
         timestamp: new Date(t).toISOString(),
       }) + '\n';
     writeFileSync(file, done);
-    const notified: string[] = [];
-    scanner.onTurnDone = (id) => notified.push(id);
+    const watcher = new AgentWatcher(scanner.observedSince);
+    const tick = () => watcher.apply(scanner.notificationViews()).map((e) => e.kind + ':' + e.id);
     await scanner.discover();
-    expect(notified).toEqual([]);
+    expect(tick()).toEqual([]);
     t += 100;
     appendFileSync(
       file,
@@ -141,7 +141,42 @@ describe('Scanner', () => {
     );
     await scanner.poll();
     await scanner.poll();
-    expect(notified).toEqual(['phone']);
+    expect(tick()).toEqual(['done:phone']);
+    expect(tick()).toEqual([]);
+  });
+
+  it('a Claude API error stops the turn as an error; Esc as an interrupt', async () => {
+    const file = join(proj, 'err.jsonl');
+    writeFileSync(file, JSON.stringify({ type: 'user', message: { content: 'go' } }) + '\n');
+    const watcher = new AgentWatcher(scanner.observedSince);
+    const tick = () =>
+      watcher.apply(scanner.notificationViews()).map((e) => e.kind + ':' + e.context);
+    await scanner.discover();
+    tick();
+    t += 100;
+    appendFileSync(
+      file,
+      JSON.stringify({
+        type: 'assistant',
+        isApiErrorMessage: true,
+        error: 'server_error',
+        message: {
+          stop_reason: 'stop_sequence',
+          content: [{ type: 'text', text: 'API Error: Connection lost mid-response.' }],
+        },
+      }) + '\n',
+    );
+    await scanner.poll();
+    expect(tick()).toEqual(['error:API Error: Connection lost mid-response.']);
+    appendFileSync(
+      file,
+      JSON.stringify({ type: 'user', message: { content: 'again' } }) +
+        '\n' +
+        JSON.stringify({ type: 'user', message: { content: '[Request interrupted by user]' } }) +
+        '\n',
+    );
+    await scanner.poll();
+    expect(tick()).toEqual([]);
   });
 
   it('ignores files older than TTL, numbers fresh ones from 1', async () => {

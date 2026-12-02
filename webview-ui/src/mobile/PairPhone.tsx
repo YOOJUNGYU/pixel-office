@@ -2,6 +2,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
 
 import { Button } from '../components/ui/Button.js';
+import { Modal } from '../components/ui/Modal.js';
 import { t, useLang } from '../i18n.js';
 
 interface Pairing {
@@ -69,12 +70,105 @@ function DesktopTrust({ fingerprint }: { fingerprint: string }) {
   );
 }
 
+interface Listing {
+  path: string;
+  parent: string | null;
+  dirs: string[];
+  more: boolean;
+  home: string;
+  starts: string[];
+}
+const join = (dir: string, name: string) =>
+  dir + (/[\\/]$/.test(dir) ? '' : dir.includes('\\') ? '\\' : '/') + name;
+
+/** A folder dialog over this PC's folders (the browser cannot hand out a folder's path):
+ *  open a folder by clicking it, then add the one shown. */
+function FolderPicker({ onPick, onClose }: { onPick: (dir: string) => void; onClose: () => void }) {
+  const [at, setAt] = useState<string | undefined>();
+  const [list, setList] = useState<Listing | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    setError(false);
+    void fetch('/api/mobile/browse' + (at ? '?path=' + encodeURIComponent(at) : ''), {
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
+      .then(setList)
+      .catch(() => !controller.signal.aborted && setError(true));
+    return () => controller.abort();
+  }, [at]);
+  const row =
+    'w-full text-left px-6 py-2 bg-transparent border-0 cursor-pointer hover:bg-btn-hover';
+  return (
+    <Modal isOpen onClose={onClose} title={t('mobile.pickTitle')} zIndex={80}>
+      <div className="flex flex-col gap-6 w-[min(520px,90vw)] text-sm">
+        {list && (
+          <>
+            <div className="flex flex-wrap gap-4">
+              <Button size="sm" onClick={() => setAt(list.home)}>
+                {t('mobile.pickHome')}
+              </Button>
+              {list.starts.map((s) => (
+                <Button key={s} size="sm" onClick={() => setAt(s)}>
+                  {s}
+                </Button>
+              ))}
+            </div>
+            <div className="flex items-center gap-4">
+              <Button
+                size="sm"
+                disabled={!list.parent}
+                aria-label={t('mobile.folderUp')}
+                onClick={() => list.parent && setAt(list.parent)}
+              >
+                ‹
+              </Button>
+              <code className="flex-1 min-w-0 break-all select-text">{list.path}</code>
+            </div>
+            <div className="h-[min(320px,50vh)] overflow-y-auto pixel-scrollbar border-2 border-border">
+              {list.dirs.map((d) => (
+                <button key={d} className={row} onClick={() => setAt(join(list.path, d))}>
+                  📁 {d}
+                </button>
+              ))}
+              {!list.dirs.length && (
+                <p className="px-6 py-4 text-text-muted">{t('mobile.newEmptyFolder')}</p>
+              )}
+              {list.more && (
+                <p className="px-6 py-4 text-text-muted">
+                  {t('mobile.pickMore', { n: String(list.dirs.length) })}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+        {error && <p role="alert">{t('mobile.newFolderGone')}</p>}
+        <div className="flex justify-end gap-4">
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            {t('mobile.close')}
+          </Button>
+          <Button
+            size="sm"
+            variant="accent"
+            disabled={!list || error}
+            onClick={() => list && onPick(list.path)}
+          >
+            {t('mobile.pickThis')}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 /** The top folders a paired phone may start new sessions in (and below). None by default. */
 function MobileFolders() {
   const [roots, setRoots] = useState<string[] | null>(null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/api/mobile/folders', { signal: controller.signal })
@@ -149,7 +243,19 @@ function MobileFolders() {
           {t('mobile.rootAdd')}
         </Button>
       </form>
+      <Button size="sm" disabled={busy} onClick={() => setPicking(true)}>
+        📁 {t('mobile.rootBrowse')}
+      </Button>
       {error && <p role="alert">{error}</p>}
+      {picking && (
+        <FolderPicker
+          onClose={() => setPicking(false)}
+          onPick={(dir) => {
+            if (roots.includes(dir)) return setPicking(false);
+            void save([...roots, dir]).finally(() => setPicking(false)); // errors show in the panel
+          }}
+        />
+      )}
     </section>
   );
 }
