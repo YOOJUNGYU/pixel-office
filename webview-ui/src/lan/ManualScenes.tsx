@@ -3077,6 +3077,124 @@ const scenes: Record<string, Scene> = {
     },
   },
 
+  phone: {
+    period: 10000,
+    draw: (t, me) => {
+      const question = t >= 3600;
+      const picked = t >= 5400;
+      const sent = t >= 7200;
+      const opts = [tr('manual.demo.phoneA'), tr('manual.demo.phoneB'), tr('mobile.answerOther')];
+      return (
+        <>
+          <Box x={0} y={0} w={W} h={H} style={{ background: C.void }} />
+          <Floor x={96} y={30} w={94} h={80} />
+          <Workstation
+            x={112}
+            y={46}
+            t={t}
+            screens={['code', null]}
+            people={[{ look: me, seat: 0 }]}
+          />
+          <AgentBubble x={128} y={44} w={70}>
+            <Provider />{' '}
+            {sent ? opts[1] : <span style={{ color: C.warn }}>{tr('manual.demo.phoneQ')}</span>}
+          </AgentBubble>
+          <Panel
+            x={20}
+            y={4}
+            w={64}
+            h={104}
+            style={{ borderRadius: 6, border: `2px solid ${C.panelLine}` }}
+          >
+            {!question ? (
+              <>
+                <Txt x={4} y={4} bold size={5.5}>
+                  {tr('usage.now')}
+                </Txt>
+                <Box x={4} y={14} w={54} h={10} style={{ border: `1px solid ${C.panelLine}` }}>
+                  <Txt x={2} y={2} size={5}>
+                    ● Claude #1
+                  </Txt>
+                </Box>
+                <Box
+                  x={4}
+                  y={28}
+                  w={54}
+                  h={11}
+                  style={{
+                    border: `1px dashed ${C.panelLine}`,
+                    background: on(t, 2200, 2700) ? C.accent : undefined,
+                  }}
+                >
+                  <Txt x={4} y={2.5} size={5} color={C.muted}>
+                    ＋ {tr('mobile.newSession')}
+                  </Txt>
+                </Box>
+              </>
+            ) : (
+              <Box x={3} y={4} w={56} h={96} style={{ border: `1px solid ${C.warn}` }}>
+                <Txt x={3} y={3} size={5} bold w={50}>
+                  {tr('manual.demo.phoneQ')}
+                </Txt>
+                {opts.map((o, i) => (
+                  <Box key={o} x={3} y={14 + i * 12} w={50} h={10}>
+                    <Box
+                      x={0}
+                      y={2}
+                      w={6}
+                      h={6}
+                      style={{
+                        borderRadius: '50%',
+                        border: `1px solid ${C.text}`,
+                        background: picked && i === 1 ? C.blue : undefined,
+                      }}
+                    />
+                    <Txt x={9} y={1.5} size={5}>
+                      {o}
+                    </Txt>
+                  </Box>
+                ))}
+                <Box
+                  x={3}
+                  y={54}
+                  w={50}
+                  h={11}
+                  style={{
+                    background: on(t, 6600, 7200) ? C.accent : C.panelLine,
+                    opacity: picked ? 1 : 0.5,
+                  }}
+                >
+                  <Txt x={3} y={2.5} size={5}>
+                    {tr('mobile.answerSend')}
+                  </Txt>
+                </Box>
+                {sent && (
+                  <Txt x={3} y={70} size={5} color={C.ok} w={50}>
+                    ✓ {tr('mobile.answered')}
+                  </Txt>
+                )}
+              </Box>
+            )}
+          </Panel>
+          {t < 2700 && (
+            <Cursor
+              x={lerp(70, 40, seg(t, 800, 2100))}
+              y={lerp(90, 33, seg(t, 800, 2100))}
+              down={on(t, 2200, 2700)}
+            />
+          )}
+          {question && t < 7200 && (
+            <Cursor
+              x={t < 5400 ? lerp(70, 29, seg(t, 4200, 5200)) : lerp(29, 40, seg(t, 5600, 6500))}
+              y={t < 5400 ? lerp(90, 47, seg(t, 4200, 5200)) : lerp(47, 63, seg(t, 5600, 6500))}
+              down={on(t, 5200, 5600) || on(t, 6600, 7200)}
+            />
+          )}
+        </>
+      );
+    },
+  },
+
   installApp: {
     period: 7000,
     draw: (t, me) => {

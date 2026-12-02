@@ -360,3 +360,11 @@ export const ARCADE_BOARD_CACHE_MS = 10_000;
 /** agentSeats: rows kept, view-id length (the seat uid shape is core SEAT_ID). */
 export const MAX_SEAT_REPORT = 256;
 export const MAX_SEAT_VIEW_ID = 200;
+
+// ── Phone new sessions: allowed folders (config.json mobileFolders) ──
+/** Most allowed top folders the desktop may set. */
+export const MOBILE_FOLDER_ROOTS_MAX = 20;
+/** Longest allowed folder path / phone folder id. */
+export const MOBILE_FOLDER_PATH_MAX = 1024;
+/** Most subfolders listed at once on the phone. */
+export const MOBILE_FOLDER_LIST_MAX = 300;

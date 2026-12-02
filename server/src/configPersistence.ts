@@ -27,6 +27,8 @@ export type AdapterSettingKey = (typeof ADAPTER_SETTING_KEYS)[number];
 export interface PixelAgentsConfig {
   standalone: AdapterSettings;
   externalAssetDirectories: string[];
+  /** Folders the paired phone may start new sessions in (and below); empty = none. */
+  mobileFolders: string[];
 }
 
 const DEFAULT_ADAPTER_SETTINGS: AdapterSettings = {
@@ -67,6 +69,7 @@ function emptyConfig(): PixelAgentsConfig {
   return {
     standalone: { ...DEFAULT_ADAPTER_SETTINGS },
     externalAssetDirectories: [],
+    mobileFolders: [],
   };
 }
 
@@ -82,6 +85,9 @@ export function readConfig(): PixelAgentsConfig {
       standalone: parseAdapterSettings(parsed.standalone),
       externalAssetDirectories: Array.isArray(parsed.externalAssetDirectories)
         ? parsed.externalAssetDirectories.filter((d): d is string => typeof d === 'string')
+        : [],
+      mobileFolders: Array.isArray(parsed.mobileFolders)
+        ? parsed.mobileFolders.filter((d): d is string => typeof d === 'string')
         : [],
     };
   } catch (err) {

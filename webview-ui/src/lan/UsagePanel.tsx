@@ -52,9 +52,12 @@ const modelColor = (model: string, i: number): string => {
 export function UsagePanel({
   onClose,
   onPairPhone,
+  nowFooter,
 }: {
   onClose?: () => void;
   onPairPhone?: () => void;
+  /** A last row inside the live-agents box (the phone's new-session button). */
+  nowFooter?: ReactNode;
 }) {
   useLang();
   const [range, setRange] = useState<UsageRange>(storedRange);
@@ -170,12 +173,19 @@ export function UsagePanel({
         <div className="flex flex-col gap-10 p-12">
           {view === 'sessions' ? (
             <>
-              {!onClose && <NowPanel agents={agents} today={now.today} scanning={scanning} />}
+              {!onClose && (
+                <NowPanel
+                  agents={agents}
+                  today={now.today}
+                  scanning={scanning}
+                  footer={nowFooter}
+                />
+              )}
               <SessionFinder />
             </>
           ) : (
             <>
-              <NowPanel agents={agents} today={now.today} scanning={scanning} />
+              <NowPanel agents={agents} today={now.today} scanning={scanning} footer={nowFooter} />
               {!!now.limits?.length && <Limits limits={now.limits} />}
               {data?.range === range ? (
                 <History data={data} />
@@ -207,10 +217,12 @@ function NowPanel({
   agents,
   today,
   scanning,
+  footer,
 }: {
   agents: OfficeAgent[];
   today: number;
   scanning: boolean;
+  footer?: ReactNode;
 }) {
   const mains = agents.filter((a) => a.kind === 'main');
   const mainKeys = new Set(mains.map((a) => a.key));
@@ -234,6 +246,7 @@ function NowPanel({
       {rows.map(({ a, parent }) => (
         <NowRow key={a.key} a={a} parent={parent} />
       ))}
+      {footer}
     </section>
   );
 }

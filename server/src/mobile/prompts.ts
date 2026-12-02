@@ -1,16 +1,21 @@
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, openSync, statSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readdir, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 
 import type { Provider } from '../../../core/src/lan.js';
-import { LAYOUT_FILE_DIR } from '../constants.js';
+import { LAYOUT_FILE_DIR, MOBILE_FOLDER_LIST_MAX, MOBILE_FOLDER_PATH_MAX } from '../constants.js';
 import { domainOf } from '../lan/liveness.js';
 import { lastMatch, type TranscriptSource } from '../lan/scanner.js';
-import { channelAddress, type PermissionRequest, uuid } from './claudeChannel.js';
+import {
+  channelAddress,
+  type PermissionRequest,
+  type QuestionRequest,
+  uuid,
+} from './claudeChannel.js';
 
 const run = promisify(execFile);
 type Lookup = (id: string) => TranscriptSource | undefined;
@@ -57,15 +62,28 @@ const CWD_RE = /"cwd":"((?:[^"\\]|\\.)*)"/g;
 const LOG_MAX_BYTES = 1 << 20;
 // A new session's permission mode, chosen on the phone (bypassPermissions is never offered).
 const NEW_MODES = new Set(['default', 'acceptEdits', 'plan']);
-const FOLDER_SCAN = 60;
-const FOLDER_MAX = 15;
 const MAX_RUNNING = 4;
 interface Folder {
-  id: string;
   dir: string;
   domain: string;
   user?: string;
 }
+const WSL_DIR_RE = /^\\\\wsl(?:\.localhost|\$)\\([^\\]+)(\\.*)?$/i;
+/** Where a folder lives: this OS, or inside a WSL distro (its Linux path, the home's account). */
+function placeDir(dir: string): Folder {
+  const wsl = WSL_DIR_RE.exec(dir);
+  if (!wsl) return { dir, domain: 'local' };
+  const linux = (wsl[2] ?? '\\').replace(/\\/g, '/');
+  return { dir: linux, domain: wsl[1], user: /^\/home\/([^/]+)/.exec(linux)?.[1] };
+}
+/** A root's part of a folder id (the phone never sends a path, only `<key>/<name>/…`). */
+const keyOf = (root: string) => createHash('sha256').update(root).digest('hex').slice(0, 12);
+const BAD_NAME = /^\.{0,2}$|[\\/:\0]/;
+const isDir = (dir: string) =>
+  stat(dir).then(
+    (s) => s.isDirectory(),
+    () => false,
+  );
 const EARLY_EXIT_MS = 3000;
 // Runs the CLI as the distro's default account, only for that account's own transcripts.
 const WSL_SCRIPT =
@@ -120,7 +138,11 @@ type ChannelTarget = Extract<Target, { mode: 'channel' }>;
  *  token (HMAC of a fresh challenge), so a process that took over the port never sees it. WSL
  *  distributions may use a separate loopback network: curl runs in the channel's distro, the
  *  body travels on stdin and is never interpreted by a shell. */
-async function channelCall(t: ChannelTarget, route: '/' | '/permission', body?: string) {
+async function channelCall(
+  t: ChannelTarget,
+  route: '/' | '/permission' | '/question',
+  body?: string,
+) {
   const { port, token } = t.channel;
   const base = 'http://127.0.0.1:' + port.toString();
   const challenge = '/challenge/' + randomBytes(16).toString('hex');
@@ -181,16 +203,14 @@ export class MobilePrompts {
   private busy = new Set<string>();
   /** Headless Claude runs still working, per session: one at a time. */
   private running = new Map<string, ChildProcess>();
-  /** Folders offered for a new session (from the last `folders()`), by id. */
-  private known = new Map<string, Folder>();
   constructor(
     private lookup: Lookup,
     private opts: {
       /** The session's live state on the PC (none = no agent shows it). A busy one never gets a
        *  second agent beside it. */
       state?: (session: string) => 'working' | 'waiting' | 'idle' | undefined;
-      /** Main transcripts of recent sessions, newest first. */
-      recent?: () => { file: string; provider: Provider }[];
+      /** Allowed top folders for new sessions (set on the desktop); none = no new sessions. */
+      roots?: () => string[];
       logFile?: string;
     } = {},
   ) {}
@@ -205,7 +225,10 @@ export class MobilePrompts {
     return {
       mode,
       ...(state && { state }),
-      ...(state === 'waiting' && { requests: await this.requests(id) }),
+      ...(state === 'waiting' && {
+        requests: await this.requests(id),
+        questions: await this.questions(id),
+      }),
     };
   }
   mode(id: string) {
@@ -221,6 +244,23 @@ export class MobilePrompts {
     } catch {
       return [];
     }
+  }
+  /** Questions (AskUserQuestion) the session's hook holds for the phone (none without one). */
+  async questions(id: string): Promise<QuestionRequest[]> {
+    const t = target(this.lookup, id);
+    if (t?.mode !== 'channel') return [];
+    try {
+      const list: unknown = JSON.parse(await channelCall(t, '/question'));
+      return Array.isArray(list) ? (list as QuestionRequest[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  /** The phone's answers, one string per question text (the channel checks them). */
+  async answer(id: string, requestId: string, answers: Record<string, string>) {
+    const t = target(this.lookup, id);
+    if (t?.mode !== 'channel') throw new Error('read-only');
+    await channelCall(t, '/question', JSON.stringify({ request_id: requestId, answers }));
   }
   async decide(id: string, requestId: string, behavior: 'allow' | 'deny') {
     const t = target(this.lookup, id);
@@ -331,32 +371,49 @@ export class MobilePrompts {
     if (early === -1) throw new Error('missing-cli');
     if (early !== null && early !== 0) throw new Error('delivery-failed');
   }
-  /** The working folders of recent sessions (never a path from the phone), newest first. */
-  async folders() {
-    const seen = new Map<string, Folder>();
-    for (const { file } of (this.opts.recent?.() ?? []).slice(0, FOLDER_SCAN)) {
-      if (seen.size >= FOLDER_MAX) break;
-      const at = place(file);
-      if (!at || (at.domain !== 'local' && !at.user)) continue;
-      const cwd = await stat(file)
-        .then((st) => lastMatch(file, st.size, CWD_RE))
-        .catch(() => null);
-      const dir = cwd && (JSON.parse('"' + cwd + '"') as string);
-      if (!dir || (at.domain === 'local' && !existsSync(dir))) continue;
-      const id = createHash('sha256')
-        .update(at.domain + '\0' + dir)
-        .digest('hex')
-        .slice(0, 16);
-      if (!seen.has(id)) seen.set(id, { id, dir, domain: at.domain, user: at.user });
-    }
-    this.known = seen;
-    return [...seen.values()].map(({ id, dir, domain }) => ({
-      id,
-      path: dir,
-      where: domain === 'local' ? '' : domain,
-    }));
+  private roots() {
+    return this.opts.roots?.() ?? [];
   }
-  /** A new session in a folder from `folders()`: Claude `-p --session-id`, Codex `exec`. */
+  /** A folder id from the phone → an existing directory inside one of the allowed roots
+   *  (symlinks resolved, so a link never leads outside). */
+  private async resolve(id: string) {
+    if (id.length > MOBILE_FOLDER_PATH_MAX) return;
+    const [key, ...rel] = id.split('/');
+    const root = this.roots().find((r) => keyOf(r) === key);
+    if (!root || rel.some((n) => BAD_NAME.test(n))) return;
+    const dir = path.join(root, ...rel);
+    try {
+      const [real, top] = await Promise.all([realpath(dir), realpath(root)]);
+      const inside = real === top || real.startsWith(top.endsWith(path.sep) ? top : top + path.sep);
+      return inside && (await isDir(real)) ? dir : undefined;
+    } catch {
+      return;
+    }
+  }
+  /** The allowed roots (no `at`), or the subfolders of folder `at`. */
+  async folders(at?: string) {
+    const roots = this.roots();
+    if (at === undefined) {
+      const ok = await Promise.all(roots.map(isDir));
+      return {
+        configured: roots.length > 0,
+        folders: roots.filter((_, i) => ok[i]).map((r) => ({ id: keyOf(r), name: r, path: r })),
+      };
+    }
+    const dir = await this.resolve(at);
+    if (!dir) throw new Error('missing-folder');
+    // ponytail: first MOBILE_FOLDER_LIST_MAX names only; page it if a root holds more.
+    const names = (await readdir(dir, { withFileTypes: true }))
+      .filter((d) => d.isDirectory() && !d.name.startsWith('.') && !BAD_NAME.test(d.name))
+      .map((d) => d.name)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+      .slice(0, MOBILE_FOLDER_LIST_MAX);
+    return {
+      configured: true,
+      folders: names.map((name) => ({ id: at + '/' + name, name, path: path.join(dir, name) })),
+    };
+  }
+  /** A new session in a folder from `folders()` (inside an allowed root): Claude `-p --session-id`, Codex `exec`. */
   async start(
     device: string,
     request: string,
@@ -372,9 +429,9 @@ export class MobilePrompts {
       if (old.id !== id || old.text !== text) throw new Error('request-conflict');
       return old.result;
     }
-    if (!this.known.has(folder)) await this.folders();
-    const f = this.known.get(folder);
-    if (!f || !NEW_MODES.has(mode)) throw new Error('missing-folder');
+    const dir = await this.resolve(folder);
+    if (!dir || !NEW_MODES.has(mode)) throw new Error('missing-folder');
+    const f = placeDir(dir);
     if (this.running.size >= MAX_RUNNING || this.receipts.size >= 256) throw new Error('busy');
     const session = randomUUID();
     const args =

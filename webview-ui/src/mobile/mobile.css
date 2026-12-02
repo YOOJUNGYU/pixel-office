@@ -239,25 +239,6 @@
 .mobile-note {
   color: var(--color-text-muted);
 }
-.mobile-channel-help {
-  max-height: 25dvh;
-  overflow: auto;
-}
-.mobile-channel-help summary {
-  cursor: pointer;
-}
-.mobile-channel-help code,
-.mobile-channel-help a {
-  display: block;
-  margin-top: 6px;
-  overflow-wrap: anywhere;
-}
-.mobile-channel-help code {
-  user-select: all;
-}
-.mobile-channel-help a {
-  text-decoration: underline;
-}
 .mobile-new-session form {
   display: grid;
   gap: 8px;
@@ -279,12 +260,106 @@
   background: var(--color-btn-bg);
   color: var(--color-text);
 }
+.mobile-new-session-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  border: 2px dashed var(--color-border);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+.mobile-folders {
+  max-height: 34dvh;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-dark);
+}
+.mobile-folders .mobile-note {
+  margin: 0;
+}
+.mobile-folders ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mobile-folder-row {
+  display: flex;
+  border-bottom: 1px solid var(--color-border);
+}
+.mobile-new-session .mobile-folder-row button {
+  min-height: 44px;
+  background: transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.mobile-new-session .mobile-folder-row button:not(.mobile-folder-open) {
+  flex: 1;
+  min-width: 0;
+}
+.mobile-new-session .mobile-folder-row button[aria-pressed='true'] {
+  color: var(--color-accent-bright);
+  font-weight: bold;
+  background: var(--color-active-bg);
+}
+.mobile-new-session .mobile-folder-row .mobile-folder-open {
+  width: 48px;
+  flex: none;
+  text-align: center;
+  font-size: 18px;
+}
 .mobile-approval {
   display: grid;
   gap: 6px;
   margin: 8px 12px 0;
   padding: 10px;
   border: 2px solid var(--transcript-status-waiting);
+}
+.mobile-question {
+  max-height: 55dvh;
+  overflow: auto;
+}
+.mobile-question fieldset {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+.mobile-question legend {
+  margin-bottom: 4px;
+  line-height: 1.45;
+}
+.mobile-choice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 40px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+.mobile-choice input {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.mobile-choice span {
+  display: grid;
+  gap: 2px;
+}
+.mobile-choice small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.mobile-question textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: inherit;
 }
 .mobile-approval pre {
   max-height: 20dvh;

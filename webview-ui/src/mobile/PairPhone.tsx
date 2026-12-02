@@ -69,6 +69,91 @@ function DesktopTrust({ fingerprint }: { fingerprint: string }) {
   );
 }
 
+/** The top folders a paired phone may start new sessions in (and below). None by default. */
+function MobileFolders() {
+  const [roots, setRoots] = useState<string[] | null>(null);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/mobile/folders', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
+      .then((d: { roots: string[] }) => setRoots(d.roots))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  async function save(next: string[]) {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/mobile/folders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roots: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(
+          data.error === 'missing'
+            ? t('mobile.rootMissing', { path: data.path })
+            : t('mobile.rootInvalid'),
+        );
+        return false;
+      }
+      setRoots(data.roots);
+      return true;
+    } catch {
+      setError(t('mobile.desktopOffline'));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!roots) return null;
+  return (
+    <section aria-label={t('mobile.roots')} className="grid gap-6 border-t-2 border-border pt-6">
+      <strong>{t('mobile.roots')}</strong>
+      <p className="text-text-muted">
+        {t(roots.length ? 'mobile.rootsHelp' : 'mobile.rootsEmpty')}
+      </p>
+      {roots.map((r) => (
+        <div key={r} className="flex items-center gap-4">
+          <code className="flex-1 min-w-0 break-all select-text">{r}</code>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => void save(roots.filter((x) => x !== r))}
+          >
+            {t('mobile.rootRemove')}
+          </Button>
+        </div>
+      ))}
+      <form
+        className="flex gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const path = draft.trim();
+          if (path) void save([...roots, path]).then((ok) => ok && setDraft(''));
+        }}
+      >
+        <input
+          aria-label={t('mobile.roots')}
+          value={draft}
+          placeholder={t('mobile.rootPlaceholder')}
+          onChange={(e) => setDraft(e.target.value)}
+          className="flex-1 min-w-0 py-2 px-4 bg-bg border-2 border-border rounded-none text-text"
+        />
+        <Button size="sm" variant="accent" disabled={busy || !draft.trim()}>
+          {t('mobile.rootAdd')}
+        </Button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
 export function PairPhone({ onClose }: { onClose: () => void }) {
   const lang = useLang();
   const [pairing, setPairing] = useState<Pairing | null>(null);
@@ -320,6 +405,7 @@ export function PairPhone({ onClose }: { onClose: () => void }) {
           ))}
         </section>
       )}
+      {pairing && <MobileFolders />}
       {busy && !pairing && <p role="status">{t('mobile.checking')}</p>}
       {notice && <p role="status">{t(notice)}</p>}
       <a href={guide} target="_blank" rel="noreferrer" className="underline text-accent-bright">

@@ -465,14 +465,6 @@ export class UsageIndex {
     this.dirty = true;
   }
 
-  /** Main transcripts of recent sessions, newest first (the phone's new-session folders). */
-  recentMains(): { file: string; provider: Provider }[] {
-    return Object.values(this.sessions)
-      .filter((s) => s.mainFile)
-      .sort((a, b) => b.lastTs - a.lastTs)
-      .map((s) => ({ file: s.mainFile!, provider: s.provider }));
-  }
-
   /** Sessions whose title or folder contains `q` (all when empty), newest first. */
   find(q: string): { sessions: SessionRow[]; more: boolean } {
     const needle = q.trim().toLowerCase();

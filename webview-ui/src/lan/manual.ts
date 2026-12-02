@@ -34,7 +34,7 @@ export const MANUAL: readonly ManualEntry[] = [
     'pcScreens',
     'othersBubbles',
   ),
-  ...e('sessions', 'transcript', 'shellOutput', 'usage', 'sessionFinder', 'codexLimits'),
+  ...e('sessions', 'transcript', 'shellOutput', 'usage', 'sessionFinder', 'codexLimits', 'phone'),
   ...e('people', 'avatar', 'chat', 'peoplePanel', 'selectPc', 'lounge', 'profile', 'arcade'),
   ...e('offices', 'switcher', 'personal', 'public', 'team'),
   ...e('layout', 'editFloor', 'editFurniture', 'editBackground', 'editSave'),

@@ -81,6 +81,7 @@ export type StepId =
   | 'chat'
   | 'transcript'
   | 'usage'
+  | 'phone'
   | 'settingsButton'
   | 'language'
   | 'profile'
@@ -138,6 +139,8 @@ export const STEPS: Step[] = [
     scene: { usage: true },
     requires: ['chat'],
   },
+  // Pairing a phone (📊 panel → 휴대폰 연결): a centred explanation.
+  { id: 'phone', targets: [], requires: ['chat'] },
   { id: 'settingsButton', targets: [{ dom: 'settings-button' }] },
   {
     id: 'language',

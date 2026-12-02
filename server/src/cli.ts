@@ -59,7 +59,7 @@ import {
   writeReopenMarker,
 } from './lan/updater.js';
 import { UsageIndex, usageTranscriptSource } from './lan/usage.js';
-import { launchMobileClaude, runChannel } from './mobile/claudeChannel.js';
+import { launchMobileClaude, runChannel, runQuestion } from './mobile/claudeChannel.js';
 import { desktopEnrollment, setupDesktopEnrollment } from './mobile/desktopEnrollment.js';
 import { MobileDevices, type PhoneNote } from './mobile/devices.js';
 import { autoTlsFile, netbirdAddress, peerIdentity } from './mobile/netbird.js';
@@ -144,6 +144,7 @@ Options:
 export async function main(boot = true): Promise<void> {
   if (process.argv[2] === 'mobile-channel') return runChannel(process.argv[3]);
   if (process.argv[2] === 'mobile-claude') return launchMobileClaude(process.argv.slice(3));
+  if (process.argv[2] === 'mobile-question') return runQuestion();
   if (process.argv[2] === '--setup-mobile-trust') {
     await setupDesktopEnrollment(path.join(os.homedir(), LAYOUT_FILE_DIR));
     return;
@@ -262,9 +263,12 @@ export async function main(boot = true): Promise<void> {
       prompts: new MobilePrompts((id) => sources.transcriptOf(id), {
         state: (id) => {
           const v = scanner.views().find((x) => x.id === id);
-          return v && (v.permission ? 'waiting' : v.act === 'idle' ? 'idle' : 'working');
+          return (
+            v &&
+            (v.permission || v.act === 'ask' ? 'waiting' : v.act === 'idle' ? 'idle' : 'working')
+          );
         },
-        recent: () => usage.recentMains(),
+        roots: () => readConfig().mobileFolders,
       }),
       snapshot: () => ({
         type: 'officeSnapshot',

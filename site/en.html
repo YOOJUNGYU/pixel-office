@@ -214,6 +214,15 @@
   <p>Click one of your own agents, or its bubble, to open its whole session in a new window: prompts, replies, tool calls and results. For an agent resting in the lounge, click your own character and pick it from the list. A shell shows its command's output instead. This only works for your agents, and none of it leaves your PC.</p>
   <p>Each agent gets one window; clicking again brings it to the front. Under the status line there's a strip of the last 30 minutes, one cell per minute, coloured by what happened (edit, command, read, thinking, failure). The status line also shows how full the context is, like <code>294k / 1M · 29%</code>, turning orange at 80%. A minimap on the right edge marks where the prompts, replies, edits and failures are in the whole conversation; click or drag it to scroll. <b>My prompts</b> keeps only what you typed, and Alt+↑ / Alt+↓ jumps between your prompts. The slider in the header zooms the text. Close with × or Esc.</p>
 
+  <h3 id="phone">On your phone</h3>
+  <p>Click <b>[Pair phone]</b> at the bottom of the 📊 usage panel for a QR code and an eight-digit code. Pair the phone, check the matching number and click <b>Approve</b> on the PC; the phone then shows this PC's usage and sessions. Network and certificate setup (NetBird) is in the <a href="install-en.html#mobile">install guide's phone section</a>.</p>
+  <ul>
+    <li><b>Sessions and prompts</b>: tap a session to read it and send a prompt from the box below. For a session that continues separately on the PC (no channel), the box's placeholder says so: an open terminal window does not see that turn.</li>
+    <li><b>Tool approvals and questions</b>: a Claude session opened with <code>mobile-claude</code> (the channel) shows <b>Allow</b>/<b>Deny</b> cards for tool approvals and a question card for multiple-choice questions (AskUserQuestion): pick one, pick several or <b>type your own answer</b>. The question stays open on the PC too; whichever side answers first wins.</li>
+    <li><b>New sessions</b>: <b>＋ New session</b> at the bottom of the <b>Now</b> box on the Usage tab starts a Claude or Codex session on the PC. Working folders come only from the folders set on the PC under Pair phone → <b>Folders for new sessions</b> and their subfolders (tap a name to pick it, <b>›</b> to open it). None are set by default, so new sessions are off until you add one.</li>
+    <li><b>Alerts</b>: turn on the bell at the top right of the phone screen to get phone notifications when a session finishes or waits for you.</li>
+  </ul>
+
   <h3 id="people">People panel and notifications</h3>
   <p>The panel on the right lists everyone in the current office, with or without agents (in the public office, people on other networks too, grouped by network). Click someone on your network to jump to their agents. The line under each name shows that person's app version (<code>v1.0.41</code>, or "old" for very old ones), in the warning colour when it differs from yours.</p>
   <p>Pixel Office can also send desktop notifications on Windows and Mac. They work with the window closed as long as the tray icon is running, and you can turn each kind off in Settings:</p>
@@ -242,12 +251,13 @@
 <section id="security">
   <h2>Security and privacy</h2>
   <ul>
-    <li>PCs only share status. Nobody can reach your terminal, your agents or your settings, and the UI only opens in your own PC's browser.</li>
+    <li>PCs only share status. Nobody can reach your terminal, your agents or your settings, and the UI only opens in your own PC's browser and on phones you approved.</li>
+    <li>Only a phone whose matching number you approved on the PC can connect, and it sees this PC's usage and sessions only. All it can do is send prompts to a session, answer tool approvals and questions in sessions opened with the channel, and start new sessions inside the folders you allowed on the PC. The phone never sends a folder path; the PC checks every request against the allowed folders again. Remove an approved phone any time from the PC's Pair phone panel.</li>
     <li>Everything between PCs is encrypted. In the public office each pair of PCs agrees on its own key (X25519, then AES-256-GCM). A team office uses AES-256-GCM with a key derived from a random secret the host makes; the host hands it, sealed under the pair key, only to the people it lets in, and the access code you type travels sealed the same way to the host's PC only. The room list (title, host name, locked or not, head count) is announced on your network unencrypted. A known PC whose key suddenly changes is ignored.</li>
     <li>The relay only says who is online. Public-office and personal PCs send it their peer id, public key, display name (account and nickname), character look, app version and whether they're in personal mode. That is protected by TLS only and readable by the relay. Agents, status messages and layouts never go to the relay. It doesn't store IP addresses; it only keeps a hashed tag for the network badge. Cloudflare, which hosts it, does see your IP. Team PCs don't connect to it. The arcade, from any office, sends your peer id and display name to keep your scores.</li>
     <li>File paths, user names, IPs and host names, URL paths, anything that looks like a token, and AI reply text never leave your PC. Commands go out as just the program name. Session titles go to your network only when they're a real name (Claude's own title, one you set, a Codex thread name), never when the first prompt stands in for one, and the same redaction applies to them. Your PC account name is your name tag, so that one is always visible.</li>
     <li>The public office (your network) gets your agents' room and seat, kind and kind of work, the waiting !, session title, model, tokens, context, task counts, elapsed time and changed lines. A team office also gets program and file names, within the rules above.</li>
-    <li>Pixel Office never touches your Claude Code or Codex settings. It only reads their transcript files.</li>
+    <li>Pixel Office never changes your Claude Code or Codex settings files and only reads their transcripts. It runs the Claude or Codex CLI on the PC only when your phone asks, and <code>mobile-claude</code> adds its channel and question hook to that one session when it starts.</li>
   </ul>
 </section>
 

@@ -154,6 +154,24 @@ export async function mobileServer(
       return reply.code(409).send({ error: 'delivery-failed' });
     }
   });
+  app.post('/api/answer', async (req, reply) => {
+    const { id, request, answers } = (req.body ?? {}) as Record<string, unknown>;
+    if (
+      typeof id !== 'string' ||
+      typeof request !== 'string' ||
+      !/^[a-z]{5}$/.test(request) ||
+      !answers ||
+      typeof answers !== 'object' ||
+      Object.values(answers).some((a) => typeof a !== 'string')
+    )
+      return reply.code(400).send();
+    try {
+      await prompts.answer(id, request, answers as Record<string, string>);
+      return { ok: true };
+    } catch {
+      return reply.code(409).send({ error: 'delivery-failed' });
+    }
+  });
   app.post('/api/prompt', async (req, reply) => {
     const { id, text, request } = (req.body ?? {}) as Record<string, unknown>;
     if (
@@ -186,7 +204,15 @@ export async function mobileServer(
       });
     }
   });
-  app.get('/api/folders', async () => ({ folders: await prompts.folders() }));
+  app.get('/api/folders', async (req, reply) => {
+    const { at } = req.query as { at?: unknown };
+    if (at !== undefined && typeof at !== 'string') return reply.code(400).send();
+    try {
+      return await prompts.folders(at);
+    } catch {
+      return reply.code(404).send({ error: 'missing-folder' });
+    }
+  });
   app.post('/api/session', async (req, reply) => {
     const { folder, provider, mode, text, request } = (req.body ?? {}) as Record<string, unknown>;
     if (

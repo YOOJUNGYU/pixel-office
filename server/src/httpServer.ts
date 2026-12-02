@@ -1,4 +1,6 @@
 import { X509Certificate } from 'node:crypto';
+import { stat } from 'node:fs/promises';
+import * as path from 'node:path';
 
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
@@ -22,10 +24,13 @@ import {
   roomsMessage,
   snapshotMessage,
 } from './clientMessageHandler.js';
+import { readConfig, writeConfig } from './configPersistence.js';
 import {
   AVATAR_SEND_DELAY_MS,
   LOOPBACK_ADDRESSES,
   LOOPBACK_HOSTNAMES,
+  MOBILE_FOLDER_PATH_MAX,
+  MOBILE_FOLDER_ROOTS_MAX,
   PING_APP,
   SNAPSHOT_INTERVAL_MS,
   USAGE_QUERY_MAX,
@@ -508,6 +513,38 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
         if (!mobile.devices.decide(id, action === 'approve')) return reply.code(404).send();
       } else return reply.code(400).send();
       return { ok: true };
+    });
+    // The top folders a phone may start new sessions in (and below): set on this PC only.
+    app.get('/api/mobile/folders', async (_, reply) =>
+      reply.header('Cache-Control', 'no-store').send({ roots: readConfig().mobileFolders }),
+    );
+    app.post('/api/mobile/folders', async (req, reply) => {
+      const { roots } = (req.body ?? {}) as Record<string, unknown>;
+      if (
+        !Array.isArray(roots) ||
+        roots.length > MOBILE_FOLDER_ROOTS_MAX ||
+        roots.some(
+          (r) =>
+            typeof r !== 'string' ||
+            r.length > MOBILE_FOLDER_PATH_MAX ||
+            r.includes('\0') ||
+            !path.isAbsolute(r),
+        )
+      )
+        return reply.code(400).send({ error: 'invalid' });
+      const clean = [...new Set((roots as string[]).map((r) => path.resolve(r)))];
+      for (const r of clean)
+        if (
+          !(await stat(r).then(
+            (s) => s.isDirectory(),
+            () => false,
+          ))
+        )
+          return reply.code(400).send({ error: 'missing', path: r });
+      const cfg = readConfig();
+      cfg.mobileFolders = clean;
+      if (!writeConfig(cfg)) return reply.code(500).send();
+      return { roots: clean };
     });
     app.post('/api/mobile/revoke', async (_, reply) => {
       if (!mobile || !phone) return reply.code(503).send();

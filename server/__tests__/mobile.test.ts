@@ -1,11 +1,14 @@
 import { spawn } from 'node:child_process';
 import { generateKeyPairSync, randomUUID, X509Certificate } from 'node:crypto';
 import {
+  appendFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { get as httpsGet } from 'node:https';
@@ -361,7 +364,7 @@ it.skipIf(process.platform === 'win32')(
           : undefined,
       {
         state: () => (working ? 'working' : 'idle'),
-        recent: () => [{ file, provider: 'claude' }],
+        roots: () => [dir],
         logFile: path.join(dir, 'log'),
       },
     );
@@ -375,9 +378,24 @@ it.skipIf(process.platform === 'win32')(
       cwd: realpathSync(dir),
       stdin: '두 줄\n$HOME',
     });
-    // A new session: only a recent session's folder, never a path from the phone.
-    const [folder] = await prompts.folders();
-    expect(folder).toMatchObject({ path: dir, where: '' });
+    // A new session: only a folder inside an allowed root, never a path from the phone.
+    expect(await new MobilePrompts(() => undefined).folders()).toEqual({
+      configured: false,
+      folders: [],
+    });
+    const proj = path.join(dir, 'proj');
+    mkdirSync(path.join(proj, 'inner'), { recursive: true });
+    mkdirSync(path.join(dir, '.hidden'));
+    symlinkSync(tmpdir(), path.join(dir, 'link'));
+    const { folders: roots } = await prompts.folders();
+    expect(roots).toEqual([{ id: roots[0].id, name: dir, path: dir }]);
+    const { folders: subs } = await prompts.folders(roots[0].id);
+    expect(subs).toEqual([{ id: roots[0].id + '/proj', name: 'proj', path: proj }]);
+    expect((await prompts.folders(subs[0].id)).folders.map((f) => f.name)).toEqual(['inner']);
+    const r = roots[0].id;
+    for (const bad of [r + '/..', r + '/', 'nope', r + '/proj/../..', r + '/link', r + '/x'])
+      await expect(prompts.folders(bad)).rejects.toThrow('missing-folder');
+    const folder = subs[0];
     await expect(
       prompts.start('paired', randomUUID(), 'nope', 'claude', 'acceptEdits', 'x'),
     ).rejects.toThrow('missing-folder');
@@ -389,7 +407,7 @@ it.skipIf(process.platform === 'win32')(
     );
     const made = JSON.parse(readFileSync(call, 'utf8'));
     expect(made.argv).toEqual(['-p', '--session-id', made.argv[2], '--permission-mode', 'plan']);
-    expect(made).toMatchObject({ cwd: realpathSync(dir), stdin: '새 일' });
+    expect(made).toMatchObject({ cwd: realpathSync(proj), stdin: '새 일' });
   },
 );
 
@@ -564,6 +582,112 @@ it.skipIf(!existsSync(CHANNEL_BUNDLE) || process.platform === 'win32')(
       );
     } finally {
       child.kill();
+    }
+  },
+);
+
+it.skipIf(!existsSync(CHANNEL_BUNDLE) || process.platform === 'win32')(
+  'hands an AskUserQuestion hook to the phone: single/multi/own answers, or quiet when the PC answers',
+  async () => {
+    const home = temp();
+    const id = randomUUID();
+    const env = { ...process.env, HOME: home };
+    const channel = spawn(process.execPath, [CHANNEL_BUNDLE, 'mobile-channel', id], {
+      env,
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    const send = (msg: unknown) => channel.stdin.write(JSON.stringify(msg) + '\n');
+    const questions = [
+      {
+        question: '어느 쪽?',
+        header: '선택',
+        multiSelect: false,
+        options: [
+          { label: 'A', description: '' },
+          { label: 'B', description: 'b' },
+        ],
+      },
+      {
+        question: 'Which ones?',
+        header: 'Multi',
+        multiSelect: true,
+        options: [
+          { label: 'x', description: '' },
+          { label: 'y', description: '' },
+        ],
+      },
+    ];
+    const transcript = path.join(home, 't.jsonl');
+    writeFileSync(transcript, '{}\n');
+    const hook = () => {
+      const child = spawn(process.execPath, [CHANNEL_BUNDLE, 'mobile-question'], {
+        env,
+        stdio: ['pipe', 'pipe', 'inherit'],
+      });
+      let out = '';
+      child.stdout.setEncoding('utf8').on('data', (d: string) => (out += d));
+      child.stdin.end(
+        JSON.stringify({
+          session_id: id,
+          transcript_path: transcript,
+          hook_event_name: 'PermissionRequest',
+          tool_name: 'AskUserQuestion',
+          tool_input: { questions },
+        }),
+      );
+      return new Promise<string>((resolve) => child.once('exit', () => resolve(out)));
+    };
+    try {
+      send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: 'x' } });
+      send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+      const file = path.join(home, '.pixel-office', 'channels', id + '.json');
+      await vi.waitFor(() => expect(existsSync(file)).toBe(true), { timeout: 5000 });
+      const { port, token } = JSON.parse(readFileSync(file, 'utf8'));
+      const url = `http://127.0.0.1:${String(port)}/question`;
+      const auth = { authorization: 'Bearer ' + token };
+      const listed = async () =>
+        (await (await fetch(url, { headers: auth })).json()) as {
+          request_id: string;
+          questions: unknown;
+        }[];
+      const answer = (request_id: string, answers: unknown) =>
+        fetch(url, {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ request_id, answers }),
+        });
+
+      // The phone answers first: the hook prints the decision with Claude's answers.
+      const first = hook();
+      let asked: { request_id: string; questions: unknown }[] = [];
+      await vi.waitFor(async () => expect((asked = await listed())).toHaveLength(1), {
+        timeout: 5000,
+      });
+      expect(asked[0].questions).toEqual(questions);
+      expect((await fetch(url)).status).toBe(403);
+      expect((await answer(asked[0].request_id, { '어느 쪽?': 'A' })).status).toBe(409);
+      const answers = { '어느 쪽?': '직접 쓴 답', 'Which ones?': 'x, y' };
+      expect((await answer(asked[0].request_id, answers)).status).toBe(204);
+      expect(JSON.parse(await first)).toEqual({
+        hookSpecificOutput: {
+          hookEventName: 'PermissionRequest',
+          decision: { behavior: 'allow', updatedInput: { questions, answers } },
+        },
+      });
+      expect(await listed()).toEqual([]);
+
+      // The PC answers first: the transcript records it, the hook leaves quietly.
+      const second = hook();
+      await vi.waitFor(async () => expect(await listed()).toHaveLength(1), { timeout: 5000 });
+      appendFileSync(
+        transcript,
+        JSON.stringify({ type: 'user', content: [{ tool_use_id: 't1', text: '"어느 쪽?"="B"' }] }) +
+          '\n',
+      );
+      expect(await second).toBe('');
+      await vi.waitFor(async () => expect(await listed()).toEqual([]));
+    } finally {
+      channel.kill();
     }
   },
 );
