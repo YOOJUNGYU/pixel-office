@@ -711,6 +711,7 @@ export class Scanner {
       endedAt: null,
     };
     await this.readNew(c.file, t, st.size, now);
+    tick(s, now); // settle the replayed tail before its first view (an old text-only reply = idle)
     // Requests found during startup are the baseline (older logs can omit timestamps).
     if (!this.primed && s.pendingTool) s.pendingTool.at = this.observedSince - 1;
     if (this.isClosed(s) || now - st.mtimeMs > ttl(s)) {

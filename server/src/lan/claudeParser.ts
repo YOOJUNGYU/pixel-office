@@ -163,7 +163,9 @@ function onAssistant(s: SessionState, content: Block[], now: number, more = fals
   }
   // A text the model follows with a tool (`stop_reason: 'tool_use'`; Claude Desktop writes no
   // turn_duration, so a long think after it looked like the turn's end) is never the reply.
-  if (!sawTool && !more && content.some((b) => b?.type === 'text')) s.textOnlyAt = now;
+  // Dated by the line itself: a replayed tail (a Desktop session re-opened by an appended
+  // non-turn line) must not come back busy and then announce the old reply as a new "done".
+  if (!sawTool && !more && content.some((b) => b?.type === 'text')) s.textOnlyAt = s.lineAt;
 }
 
 /** Background tasks that finished (`<task-notification>`s, several may come batched) leave. */

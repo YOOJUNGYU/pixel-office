@@ -182,6 +182,32 @@ describe('applyClaudeLine', () => {
     expect(s.act).toBe('idle');
   });
 
+  it('a replayed old text-only reply is idle at the first tick (no fresh "done")', () => {
+    const s = mk();
+    const at = Date.parse('2026-12-01T07:42:00Z');
+    const now = at + 2 * 86_400_000; // tail read two days later
+    applyClaudeLine(s, assistant(toolUse('mcp__ccd_turn__wrap_up', {})), now);
+    applyClaudeLine(
+      s,
+      JSON.stringify({
+        type: 'user',
+        message: { content: [{ type: 'tool_result', tool_use_id: 'tu_x', content: 'ok' }] },
+      }),
+      now,
+    );
+    applyClaudeLine(
+      s,
+      JSON.stringify({
+        type: 'assistant',
+        timestamp: new Date(at).toISOString(),
+        message: { content: [{ type: 'text', text: '올렸습니다' }], stop_reason: 'end_turn' },
+      }),
+      now,
+    );
+    tick(s, now);
+    expect(s.act).toBe('idle');
+  });
+
   it('AskUserQuestion -> immediate permission', () => {
     const s = mk();
     applyClaudeLine(s, assistant(toolUse('AskUserQuestion', { questions: [] })), 0);
