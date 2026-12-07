@@ -26,6 +26,7 @@ import { isPromptEntry, type MapMark, mapMark, STRIP_ORDER } from './activityStr
 import { badgeColors } from './badgeColors.js';
 import type { Family } from './highlight.js';
 import { highlight, languageOf } from './highlight.js';
+import { ResumeDetails } from './ResumeInfo.js';
 import { SignalText } from './SignalText.js';
 import type { TranscriptState, TranscriptStatus } from './transcript.js';
 import { clampZoom, contextText, foldText, isAtBottom, jumpTarget } from './transcript.js';
@@ -169,6 +170,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
     }
   }, [find, matches, more, loading, info, onLoadEarlier]);
   const shell = info?.kind === 'shell';
+  const [showResume, setShowResume] = useState(false);
   const mobile = document.documentElement.dataset.mobile === 'true';
   // The phone header hosts the map toggle (Mobile.tsx `mobile-header-slot`); found after mount.
   const [mapSlot, setMapSlot] = useState<HTMLElement | null>(null);
@@ -233,6 +235,22 @@ export const TranscriptPanel = memo(function TranscriptPanel({
             </span>
           </>
         )}
+        {info?.session && (
+          <button
+            type="button"
+            aria-expanded={showResume}
+            data-resume-toggle
+            title={t('resume.toggleTip')}
+            onClick={() => setShowResume((v) => !v)}
+            className={`shrink-0 border-2 rounded-none px-6 py-1 text-xs font-mono cursor-pointer ${
+              showResume
+                ? 'bg-active-bg border-accent'
+                : 'bg-btn-bg border-transparent hover:bg-btn-hover'
+            }`}
+          >
+            {t('resume.toggle')}
+          </button>
+        )}
         {info && !shell && (
           <button
             type="button"
@@ -260,6 +278,9 @@ export const TranscriptPanel = memo(function TranscriptPanel({
           ×
         </button>
       </div>
+      {showResume && info?.session && (
+        <ResumeDetails provider={info.provider} session={info.session} cwd={info.cwd} />
+      )}
       {find && (
         <div
           data-find-bar

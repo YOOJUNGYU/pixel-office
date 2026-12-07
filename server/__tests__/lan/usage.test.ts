@@ -396,6 +396,36 @@ describe('usageTranscriptSource', () => {
     expect(await run(`usage:${uuid}`, none, u)).toEqual(['transcriptError']);
   });
 
+  it('carries the session id and full cwd to resume (usage key, live subagent, find row)', async () => {
+    const u = mk();
+    await u.scanAll();
+    const info = async (id: string, scanner: Parameters<typeof usageTranscriptSource>[0]) => {
+      const svc = new TranscriptService(usageTranscriptSource(scanner, u));
+      const got: Record<string, unknown>[] = [];
+      await svc.open({}, id, (m) => got.push(m));
+      svc.stop();
+      return got.find((m) => m.type === 'transcriptLoaded')?.info;
+    };
+    expect(await info(`usage:${uuid}`, none)).toMatchObject({ session: uuid, cwd: '/w/proj' });
+    const sub = path.join(proj, uuid, 'subagents', 'agent-a.jsonl');
+    const live = {
+      file: sub,
+      provider: 'claude' as const,
+      kind: 'subagent' as const,
+      num: 1,
+      title: '',
+      folder: 'proj',
+    };
+    expect(await info('live-sub', { transcriptOf: () => live })).toMatchObject({
+      session: uuid,
+      cwd: '/w/proj',
+    });
+    // A shell's own output is no session to resume.
+    const shell = { ...live, kind: 'shell' as const, parse: () => () => [] };
+    expect(await info('live-sh', { transcriptOf: () => shell })).not.toHaveProperty('session');
+    expect(u.find('').sessions.find((r) => r.key === uuid)?.cwd).toBe('/w/proj');
+  });
+
   it('a non-usage id goes to the scanner', async () => {
     const seen: string[] = [];
     const scanner = {

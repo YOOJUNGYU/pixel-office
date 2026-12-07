@@ -14,6 +14,8 @@ import { t } from '../i18n.js';
 import { transport } from '../transport/index.js';
 import { useLiveState } from './liveSessions.js';
 import { Loading } from './Loading.js';
+import { resumeCommand } from './resume.js';
+import { CopyButton } from './ResumeInfo.js';
 import type { LiveState } from './transcript.js';
 import { openPopout } from './transcriptWindows.js';
 import { tokensText } from './usageSignals.js';
@@ -154,12 +156,26 @@ export function SessionRow({
           t('sessions.edits', { n: String(s.edits ?? 0) }),
         ].join(' · ')
       : '';
+  // The phone copies from the session window only (no hover there).
+  const cmd =
+    s.exists && document.documentElement.dataset.mobile !== 'true'
+      ? resumeCommand(s.provider, s.key, s.cwd)
+      : '';
+  const open = () => openPopout(`usage:${s.key}`, find);
   return (
-    <button
+    // A div, not a <button>: the copy button sits inside the row's line.
+    <div
+      role="button"
+      tabIndex={0}
       data-session-row={s.key}
-      onClick={() => openPopout(`usage:${s.key}`, find)}
+      onClick={open}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        open();
+      }}
       title={s.exists ? undefined : t('usage.deleted')}
-      className={`flex flex-col w-full min-w-0 py-2 text-left text-sm bg-transparent border-0 cursor-pointer hover:bg-btn-hover ${s.exists ? '' : 'opacity-50'}`}
+      className={`group flex flex-col w-full min-w-0 py-2 text-left text-sm cursor-pointer hover:bg-btn-hover ${s.exists ? '' : 'opacity-50'}`}
     >
       <span className="flex items-center gap-6 w-full min-w-0">
         {rank !== undefined && (
@@ -192,7 +208,16 @@ export function SessionRow({
         {s.title && s.folder && (
           <span className="shrink-0 max-w-[25%] truncate text-xs text-text-muted">{s.folder}</span>
         )}
-        <span className="ml-auto shrink-0 text-xs text-text-muted">
+        <span className="flex-1" />
+        {cmd && (
+          <CopyButton
+            text={cmd}
+            title={t('resume.copyCmd', { cmd })}
+            icon
+            className="invisible group-hover:visible group-focus-within:visible"
+          />
+        )}
+        <span className="shrink-0 text-xs text-text-muted">
           {`${String(d.getMonth() + 1)}/${String(d.getDate())}`}
         </span>
         <span className="w-[56px] shrink-0 text-right font-mono">{tokensText(s.billable)}</span>
@@ -210,6 +235,6 @@ export function SessionRow({
           )}
         </span>
       )}
-    </button>
+    </div>
   );
 }

@@ -349,6 +349,13 @@ export class UsageIndex {
       : undefined;
   }
 
+  /** The session id and full working directory `--resume` needs (absent: cwd not seen yet). */
+  resumeOf(key: string): { session: string; cwd: string } | undefined {
+    const main = this.sessions[key]?.mainFile;
+    const cwd = main ? this.files[main]?.fold.cwd : undefined;
+    return cwd ? { session: key, cwd } : undefined;
+  }
+
   today(): number {
     const day = this.days[dayKey(this.now())] ?? {};
     let sum = 0;
@@ -535,6 +542,8 @@ export class UsageIndex {
       provider: s.provider,
       title: s.title,
       folder: s.folder,
+      ...(s.mainFile &&
+        this.files[s.mainFile]?.fold.cwd && { cwd: this.files[s.mainFile].fold.cwd }),
       lastTs: s.lastTs,
       billable: billable(s.tally),
       exists: !!s.mainFile && fs.existsSync(s.mainFile),
@@ -801,13 +810,21 @@ export function findSnippet(provider: Provider, text: string, needle: string): s
  *  key is only looked up, never used as a path); any other id goes to the live scanner. */
 export function usageTranscriptSource(
   scanner: { transcriptOf(id: string): TranscriptSource | undefined },
-  usage: Pick<UsageIndex, 'fileOf'>,
+  usage: Pick<UsageIndex, 'fileOf' | 'keyOf' | 'resumeOf'>,
 ): { transcriptOf(id: string): TranscriptSource | undefined } {
   return {
     transcriptOf: (id) => {
-      if (!id.startsWith('usage:')) return scanner.transcriptOf(id);
-      const f = usage.fileOf(id.slice('usage:'.length));
-      return f && { ...f, kind: 'main', num: 0 };
+      if (!id.startsWith('usage:')) {
+        const src = scanner.transcriptOf(id);
+        // A shell's own output (`parse`) is no session to resume.
+        const key = src && !src.parse ? usage.keyOf(src.file) : undefined;
+        const resume = key ? usage.resumeOf(key) : undefined;
+        return src && resume ? { ...src, resume } : src;
+      }
+      const key = id.slice('usage:'.length);
+      const f = usage.fileOf(key);
+      const resume = usage.resumeOf(key);
+      return f && { ...f, kind: 'main', num: 0, ...(resume && { resume }) };
     },
   };
 }

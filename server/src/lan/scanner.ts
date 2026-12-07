@@ -94,6 +94,8 @@ export interface TranscriptSource {
   num: number;
   title: string;
   folder: string;
+  /** The session to resume: its id and full cwd (from the usage index, `usageTranscriptSource`). */
+  resume?: { session: string; cwd: string };
   /** The session's context use now (absent for a shell's own output). */
   context?: () => { used: number; window: number } | undefined;
 }

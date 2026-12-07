@@ -851,6 +851,11 @@ components:
         provider: {type: string}
         title: {type: string}
         folder: {type: string}
+        cwd:
+          type: string
+          description: >-
+            The session's full working directory (where `--resume` finds it).
+            LOCAL ONLY. Absent when unknown.
         lastTs:
           type: number
           description: Epoch ms of the session's last activity.
@@ -984,6 +989,14 @@ components:
           type: string
         folder:
           type: string
+        session:
+          type: string
+          description: >-
+            The session id to resume (Claude transcript UUID, Codex session
+            id). Absent for a shell's output or a session not yet indexed.
+        cwd:
+          type: string
+          description: The session's full working directory, with `session`. LOCAL ONLY.
 
     TranscriptEntry:
       description: >-

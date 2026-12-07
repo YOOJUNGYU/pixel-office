@@ -167,6 +167,7 @@
     <li>The first start reads your whole Claude Code and Codex history once (WSL included) and shows "Scanning history…" while it does. After that it only reads what's new. Only totals are kept, in <code>~/.pixel-office/usage.json</code>, with no prompt text, so your numbers survive even when Claude Code deletes old transcripts. Nothing here is sent anywhere.</li>
     <li>A response written to the transcript several times is counted once, the way it's billed. There's no conversion to money.</li>
     <li>The <b>Sessions</b> tab lists past sessions, newest first, each with its active time (gaps over 5 minutes left out), tool calls and file edits. Type to filter by title or folder; tick <b>Conversations too</b> to search prompts and replies instead and see the matching line (newest sessions first, up to 30 hits; transcripts over 32 MB are skipped). A hit opens the session at the match, outlined, with ↑ / ↓ to step between matches.</li>
+    <li>To reenter a session, hover its row and press <b>⧉</b>: it copies the resume command from its start folder (<code>cd 'folder' &amp;&amp; claude --resume SESSION_ID</code>; Codex: <code>codex resume SESSION_ID</code>), ready to paste into a terminal. <b>ID</b> in the session window's header shows the session id, start folder and command, each with Copy (on the phone, only there). A Windows folder gets PowerShell syntax.</li>
   </ul>
 
   <h3 id="offices">Offices</h3>

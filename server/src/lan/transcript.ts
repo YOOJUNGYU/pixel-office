@@ -370,6 +370,7 @@ export class TranscriptService {
       num: src.num,
       title: src.title,
       folder: src.folder,
+      ...src.resume,
     };
     const parser = src.parse ?? (() => (l: string[]) => parseLines(src.provider, l));
     // The opening page and the live tail share one parser (a Codex shell's call → its outputs).

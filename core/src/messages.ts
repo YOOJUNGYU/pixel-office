@@ -555,6 +555,8 @@ export interface TranscriptInfo {
   num: number;
   title: string;
   folder: string;
+  session?: string;
+  cwd?: string;
 }
 
 export interface TranscriptEntry {
@@ -664,6 +666,7 @@ export interface UsageTopSession {
   provider: string;
   title: string;
   folder: string;
+  cwd?: string;
   lastTs: number;
   billable: number;
   exists: boolean;
