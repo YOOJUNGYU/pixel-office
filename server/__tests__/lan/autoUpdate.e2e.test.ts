@@ -19,7 +19,11 @@ const INSTALLED = (
     version: string;
   }
 ).version;
-const NEXT = '1.0.99';
+/** `INSTALLED` with the patch number raised by `n`: always newer, whatever the release. */
+const bump = (n: number) => INSTALLED.replace(/\d+$/, (p) => String(Number(p) + n));
+/** A planted bundle (strikes/rollback tests), and the release the fake API serves. */
+const PLANTED = bump(1);
+const NEXT = bump(2);
 const ASSET = `PixelOffice-${NEXT}-node-${process.version}-app.tgz`;
 const DL_PATH = `/YOOJUNGYU/pixel-office/releases/download/v${NEXT}/${ASSET}`;
 const WAIT_MS = 45_000;
@@ -179,17 +183,17 @@ describe('silent app update (bundled CLI)', { timeout: 90_000 }, () => {
 
   const strikes = (home: string) => {
     try {
-      return fs.readFileSync(path.join(appDir(home), 'strikes-1.0.98'), 'utf-8');
+      return fs.readFileSync(path.join(appDir(home), `strikes-${PLANTED}`), 'utf-8');
     } catch {
       return null;
     }
   };
-  const bad = (home: string) => fs.existsSync(path.join(appDir(home), 'bad-1.0.98'));
+  const bad = (home: string) => fs.existsSync(path.join(appDir(home), `bad-${PLANTED}`));
 
   it('a throw while loading is one strike (installed starts now); the second marks it bad', async () => {
     release = null;
     const home = fs.mkdtempSync(path.join(work, 'home-'));
-    plant(home, '1.0.98', "throw new Error('boom');");
+    plant(home, PLANTED, "throw new Error('boom');");
     const a = startCli(home);
     expect((await until(() => health(a.port), 'start')).version).toBe(INSTALLED);
     expect([strikes(home), bad(home)]).toEqual(['1', false]);
@@ -203,7 +207,7 @@ describe('silent app update (bundled CLI)', { timeout: 90_000 }, () => {
   it('a crash before listening restarts it; two strikes → bad → the installed version', async () => {
     release = null;
     const home = fs.mkdtempSync(path.join(work, 'home-'));
-    plant(home, '1.0.98', "exports.main = async () => { throw new Error('boom'); };");
+    plant(home, PLANTED, "exports.main = async () => { throw new Error('boom'); };");
     const { port } = startCli(home);
     const h = await until(() => health(port), 'respawned installed version');
     pids.push(h.pid);
@@ -216,7 +220,7 @@ describe('silent app update (bundled CLI)', { timeout: 90_000 }, () => {
     const home = fs.mkdtempSync(path.join(work, 'home-'));
     plant(
       home,
-      '1.0.98',
+      PLANTED,
       "exports.main = async () => { globalThis.pixelOfficeListening(); setTimeout(() => { throw new Error('late'); }, 200); setInterval(() => {}, 1000); };",
     );
     const { port } = startCli(home);
@@ -229,7 +233,7 @@ describe('silent app update (bundled CLI)', { timeout: 90_000 }, () => {
   it('an explicit exit (environment: EACCES, …) is no strike', async () => {
     release = null;
     const home = fs.mkdtempSync(path.join(work, 'home-'));
-    plant(home, '1.0.98', 'exports.main = async () => { process.exit(1); };');
+    plant(home, PLANTED, 'exports.main = async () => { process.exit(1); };');
     const c = startCli(home);
     expect(await until(async () => c.exited(), 'exit')).toBe(1);
     expect([strikes(home), bad(home)]).toEqual(['', false]);

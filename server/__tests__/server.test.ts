@@ -1,3 +1,4 @@
+import * as net from 'net';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { PixelAgentsServer } from '../src/server.js';
@@ -31,4 +32,23 @@ describe('PixelAgentsServer', () => {
     await server.stop();
     await expect(fetch(`http://127.0.0.1:${port.toString()}/api/health`)).rejects.toThrow();
   });
+
+  // A tab the browser froze, or a phone out of reach, never answers a close frame: ws waited
+  // 30 s for it, so an update restart left the pages on 다시 연결 중 that long.
+  it.each([false, true])(
+    'stop(quit=%s) does not wait on a socket that never answers',
+    async (quit) => {
+      const { port } = await server.start({ logger: false });
+      const raw = net.connect(port, '127.0.0.1');
+      raw.on('error', () => {});
+      raw.write(
+        `GET /ws HTTP/1.1\r\nHost: localhost:${port.toString()}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`,
+      );
+      await new Promise<void>((r) => raw.once('data', () => r()));
+      const t = Date.now();
+      await server.stop(quit);
+      expect(Date.now() - t).toBeLessThan(3000);
+      raw.destroy();
+    },
+  );
 });

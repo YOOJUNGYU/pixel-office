@@ -159,7 +159,7 @@ export function SessionRow({
   const canOpen = s.exists && document.documentElement.dataset.mobile !== 'true';
   const open = () => openPopout(`usage:${s.key}`, find);
   return (
-    // A div, not a <button>: the [열기] button sits inside the row's line.
+    // A div, not a <button>: the [열기] button sits inside the row, as tall as its lines.
     <div
       role="button"
       tabIndex={0}
@@ -171,64 +171,70 @@ export function SessionRow({
         open();
       }}
       title={s.exists ? undefined : t('usage.deleted')}
-      className={`group flex flex-col w-full min-w-0 py-2 text-left text-sm cursor-pointer hover:bg-btn-hover ${s.exists ? '' : 'opacity-50'}`}
+      className={`group flex items-stretch gap-6 w-full min-w-0 py-2 text-left text-sm cursor-pointer hover:bg-btn-hover ${s.exists ? '' : 'opacity-50'}`}
     >
-      <span className="flex items-center gap-6 w-full min-w-0">
-        {rank !== undefined && (
-          <span className="w-[20px] shrink-0 text-right text-text-muted font-mono">{rank}</span>
-        )}
-        <span
-          className="shrink-0 px-2 text-2xs font-bold leading-normal"
-          style={{
-            background:
-              s.provider === 'claude' || s.provider === 'codex'
-                ? LAN_PROVIDER_COLORS[s.provider]
-                : undefined,
-            color: LAN_PROVIDER_BADGE_FG,
-          }}
-        >
-          {s.provider === 'codex' ? 'Codex' : 'Claude'}
-        </span>
-        {live && (
+      <span className="flex flex-col flex-1 min-w-0">
+        <span className="flex items-center gap-6 w-full min-w-0">
+          {rank !== undefined && (
+            <span className="w-[20px] shrink-0 text-right text-text-muted font-mono">{rank}</span>
+          )}
           <span
-            data-session-live={live}
-            className={`shrink-0 px-2 text-2xs font-bold leading-normal border-2 ${live === 'working' ? 'transcript-status-busy' : ''}`}
-            style={{ color: LIVE_COLOR[live], borderColor: LIVE_COLOR[live] }}
+            className="shrink-0 px-2 text-2xs font-bold leading-normal"
+            style={{
+              background:
+                s.provider === 'claude' || s.provider === 'codex'
+                  ? LAN_PROVIDER_COLORS[s.provider]
+                  : undefined,
+              color: LAN_PROVIDER_BADGE_FG,
+            }}
           >
-            {t(`sessions.live.${live}`)}
+            {s.provider === 'codex' ? 'Codex' : 'Claude'}
           </span>
-        )}
-        <span className="truncate" title={s.exists ? s.title || s.folder : undefined}>
-          {s.title || s.folder}
+          {live && (
+            <span
+              data-session-live={live}
+              className={`shrink-0 px-2 text-2xs font-bold leading-normal border-2 ${live === 'working' ? 'transcript-status-busy' : ''}`}
+              style={{ color: LIVE_COLOR[live], borderColor: LIVE_COLOR[live] }}
+            >
+              {t(`sessions.live.${live}`)}
+            </span>
+          )}
+          <span className="truncate" title={s.exists ? s.title || s.folder : undefined}>
+            {s.title || s.folder}
+          </span>
+          {s.title && s.folder && (
+            <span className="shrink-0 max-w-[25%] truncate text-xs text-text-muted">
+              {s.folder}
+            </span>
+          )}
+          <span className="flex-1" />
+          <span className="w-[56px] shrink-0 text-right font-mono">{tokensText(s.billable)}</span>
         </span>
-        {s.title && s.folder && (
-          <span className="shrink-0 max-w-[25%] truncate text-xs text-text-muted">{s.folder}</span>
-        )}
-        <span className="flex-1" />
-        {canOpen && (
-          <OpenTerminal
-            id={`usage:${s.key}`}
-            short
-            className="invisible group-hover:visible group-focus-within:visible"
-          />
-        )}
-        <span className="shrink-0 text-xs text-text-muted">
-          {`${String(d.getMonth() + 1)}/${String(d.getDate())}`}
-        </span>
-        <span className="w-[56px] shrink-0 text-right font-mono">{tokensText(s.billable)}</span>
-      </span>
-      {(stats || s.snippet) && (
         <span
           className="flex flex-col w-full min-w-0 text-xs text-text-muted"
           style={{ paddingLeft: rank !== undefined ? SESSION_RANK_INDENT_PX : 0 }}
         >
-          {stats && <span data-session-stats>{stats}</span>}
+          <span className="flex gap-6 w-full min-w-0">
+            <span data-session-stats className="flex-1 min-w-0 truncate">
+              {stats}
+            </span>
+            <span data-session-date className="shrink-0">
+              {`${String(d.getMonth() + 1)}/${String(d.getDate())}`}
+            </span>
+          </span>
           {s.snippet && (
             <span data-session-snippet className="truncate text-text">
               {s.snippet}
             </span>
           )}
         </span>
+      </span>
+      {canOpen && (
+        <OpenTerminal
+          id={`usage:${s.key}`}
+          short
+          className="self-stretch px-12 text-sm invisible group-hover:visible group-focus-within:visible"
+        />
       )}
     </div>
   );

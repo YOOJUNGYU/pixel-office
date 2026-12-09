@@ -7,6 +7,7 @@ import type {
   ReloadAssetsSideEffect,
   ViewModeControl,
 } from './clientMessageHandler.js';
+import { QUIT_SOCKET_GRACE_MS } from './constants.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { createHttpServer } from './httpServer.js';
 import type { LanService } from './lan/office.js';
@@ -29,6 +30,7 @@ import type { MobileOptions } from './mobile/server.js';
 export class PixelAgentsServer {
   private app: FastifyInstance | null = null;
   private closeClients: ((code: number) => void) | null = null;
+  private dropSockets: ((graceMs: number) => Promise<void>) | null = null;
   private sendAll: ((msg: Record<string, unknown>) => void) | null = null;
 
   /** Start listening. Resolves with the bound port. */
@@ -54,7 +56,7 @@ export class PixelAgentsServer {
     relay?: ClientMessageContext['relay'];
     arcade?: ClientMessageContext['arcade'];
   }): Promise<{ port: number }> {
-    const { app, port, closeClients, broadcast } = await createHttpServer({
+    const { app, port, closeClients, broadcast, dropSockets } = await createHttpServer({
       host: options?.host,
       port: options?.port,
       adapter: options?.adapter ?? new FileStateAdapter(),
@@ -78,6 +80,7 @@ export class PixelAgentsServer {
     });
     this.app = app;
     this.closeClients = closeClients;
+    this.dropSockets = dropSockets;
     this.sendAll = broadcast;
     return { port };
   }
@@ -90,6 +93,9 @@ export class PixelAgentsServer {
   /** Stop the server. `quit`: the user quit the app — pages get WS_CLOSE_APP_QUIT and stop reconnecting. */
   async stop(quit = false): Promise<void> {
     if (quit) this.closeClients?.(WS_CLOSE_APP_QUIT);
+    // Never wait on close handshakes (QUIT_SOCKET_GRACE_MS): an update restart used to go dark
+    // 30–60 s while the pages showed 다시 연결 중.
+    await this.dropSockets?.(quit ? QUIT_SOCKET_GRACE_MS : 0);
     await this.app?.close();
     this.app = null;
   }

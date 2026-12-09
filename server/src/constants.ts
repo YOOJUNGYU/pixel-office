@@ -93,6 +93,11 @@ export const PING_TIMEOUT_MS = 1_000;
 export const SNAPSHOT_INTERVAL_MS = 1_000;
 /** `POST /api/quit`: delay before exit so the reply reaches the caller. */
 export const QUIT_DELAY_MS = 100;
+/** On stop, how long pages get to take the quit close frame (4010) before their sockets are cut.
+ *  A restart cuts at once: a tab the browser froze in the background, or a phone out of reach,
+ *  never answers a close frame, and ws waits 30 s for each before the port is free. */
+export const QUIT_SOCKET_GRACE_MS = 1000;
+export const SOCKET_DROP_POLL_MS = 50;
 /** `--open` at start: wait this long for a "server is off" page's health poll (webview polls every 1 s) before opening a window. */
 export const OPEN_WAIT_MS = 1_500;
 

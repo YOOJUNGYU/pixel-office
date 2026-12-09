@@ -38,6 +38,7 @@ import {
   MOBILE_FOLDER_ROOTS_MAX,
   PING_APP,
   SNAPSHOT_INTERVAL_MS,
+  SOCKET_DROP_POLL_MS,
   USAGE_QUERY_MAX,
   WS_CLOSE_FORBIDDEN,
 } from './constants.js';
@@ -109,6 +110,8 @@ export interface HttpServerHandle {
   closeClients: (code: number) => void;
   /** Send to every UI socket (not the transcript popouts). */
   broadcast: (msg: Record<string, unknown>) => void;
+  /** Cut every WebSocket still open after `graceMs` (see PixelAgentsServer.stop). */
+  dropSockets: (graceMs: number) => Promise<void>;
 }
 
 /** The parts of a request isLoopback reads (a FastifyRequest satisfies it). */
@@ -647,6 +650,14 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     },
     broadcast: (msg) => {
       for (const c of clients) safeSend(c, msg);
+    },
+    dropSockets: async (graceMs) => {
+      const open = () => [...app.websocketServer.clients].filter((c) => c.readyState !== c.CLOSED);
+      const end = Date.now() + graceMs;
+      while (open().length && Date.now() < end)
+        await new Promise((r) => setTimeout(r, SOCKET_DROP_POLL_MS));
+      for (const c of open()) c.terminate();
+      phone?.disconnect();
     },
   };
 }

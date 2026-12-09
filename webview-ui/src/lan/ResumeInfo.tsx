@@ -15,7 +15,7 @@ export function OpenTerminal({
   className = '',
 }: {
   id: string;
-  /** A session row's [열기]: shorter label, and the click stays off the row. */
+  /** A session row's [열기]: shorter label, sized by `className`, the click stays off the row. */
   short?: boolean;
   className?: string;
 }) {
@@ -41,7 +41,7 @@ export function OpenTerminal({
             setTimeout(() => setDone(null), OFFICE_COPIED_MS);
           });
       }}
-      className={`shrink-0 text-xs bg-btn-bg border-2 border-border rounded-none cursor-pointer hover:bg-btn-hover ${short ? 'px-4 leading-none py-1' : 'px-6 py-1'} ${className}`}
+      className={`shrink-0 text-xs bg-btn-bg border-2 border-border rounded-none cursor-pointer hover:bg-btn-hover ${short ? '' : 'px-6 py-1'} ${className}`}
     >
       {done === null
         ? t(short ? 'resume.openShort' : 'resume.open')
