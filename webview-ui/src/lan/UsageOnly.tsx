@@ -74,8 +74,8 @@ export function UsageOnly() {
     <UsagePanel headerExtra={extra} nowFooter={<NewSession />} />
   );
   return (
-    <div className="fixed inset-0 flex justify-center bg-bg p-8">
-      <div className="w-full max-w-[1100px] h-full">
+    <div className="fixed inset-0 flex bg-bg p-8">
+      <div className="w-full h-full">
         {pip ? (
           <div className="pixel-panel h-full flex flex-col items-center justify-center gap-12 text-sm">
             <span>{t('pip.showing')}</span>
