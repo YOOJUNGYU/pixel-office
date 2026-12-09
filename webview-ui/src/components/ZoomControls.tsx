@@ -30,7 +30,7 @@ const BTN_CLASS =
   'border-border! shadow-pixel disabled:hover:bg-btn-bg disabled:cursor-default disabled:opacity-(--btn-disabled-opacity)';
 
 /** Dark ⇄ light in one click (a stored 'system' becomes the explicit opposite). */
-function ThemeToggle() {
+export function ThemeToggle() {
   useThemePref(); // re-render on any theme change
   const dark = getTheme() === 'dark';
   return (

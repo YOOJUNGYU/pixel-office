@@ -473,6 +473,12 @@ describe('/ws usage panel', () => {
       type: 'usageNow',
       today: 42,
       scanning: false,
+      system: {
+        cpu: expect.any(Number),
+        cores: expect.any(Number),
+        memUsed: expect.any(Number),
+        memTotal: expect.any(Number),
+      },
     });
     const again = waitForMessage(s, 'usageLoaded');
     changed?.();

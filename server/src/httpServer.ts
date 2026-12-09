@@ -41,6 +41,7 @@ import {
 } from './constants.js';
 import type { FileStateAdapter } from './fileStateAdapter.js';
 import type { LanService } from './lan/office.js';
+import { systemSampler } from './lan/systemLoad.js';
 import type { TranscriptService } from './lan/transcript.js';
 import type { Updater } from './lan/updater.js';
 import { APP_VERSION } from './lan/updater.js';
@@ -259,6 +260,9 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     // A team joined without a name learns it when a member announces it: re-send then.
     let lastOffices = JSON.stringify(officesMessage(lan));
     let lastRooms = JSON.stringify(roomsMessage(lan));
+    // ponytail: advances only while a usage panel is open, so its first value after a pause
+    // averages the whole pause; the next second is exact.
+    const sampleSystem = systemSampler();
     const timer = setInterval(() => {
       // The room on screen: host upkeep, or a takeover when the host is gone.
       try {
@@ -303,6 +307,7 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
           today: options.usage.today(),
           scanning: options.usage.scanning,
           ...(limits.length > 0 && { limits }),
+          system: sampleSystem(),
         };
         for (const c of usageRanges.keys()) safeSend(c, now);
       }

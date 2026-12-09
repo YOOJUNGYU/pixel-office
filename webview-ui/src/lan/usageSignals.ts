@@ -64,3 +64,23 @@ export function bigTrigger(prev?: AgentUsage, next?: AgentUsage): number | null 
   if (!prev || !next?.big) return null;
   return next.big.n > (prev.big?.n ?? 0) ? next.big.last : null;
 }
+
+/** Bytes as "412MB" / "1.3GB" (memory of a session's process tree). */
+export function bytesText(n: number): string {
+  const mb = n / 1024 / 1024;
+  return mb < 1024 ? `${Math.round(mb)}MB` : `${(mb / 1024).toFixed(1)}GB`;
+}
+
+/** "CPU 12% · 412MB" for a session's process tree; CPU waits for the second check. */
+export function procText(p: { cpu?: number; mem: number }): string {
+  const mem = bytesText(p.mem);
+  return p.cpu === undefined ? mem : `CPU ${String(Math.round(p.cpu))}% · ${mem}`;
+}
+
+export type LoadLevel = 'ok' | 'busy' | 'high' | 'critical';
+
+/** How heavy a load % reads: under the first level ok, then busy, high, critical. */
+export function loadLevel(pct: number, levels: readonly number[]): LoadLevel {
+  const i = levels.filter((l) => pct >= l).length;
+  return (['ok', 'busy', 'high', 'critical'] as const)[Math.min(i, 3)];
+}

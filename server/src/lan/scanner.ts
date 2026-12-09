@@ -2,6 +2,7 @@
 import { createReadStream } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
 import { open, readdir, stat } from 'node:fs/promises';
+import { cpus } from 'node:os';
 import * as path from 'node:path';
 import * as readline from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
@@ -32,7 +33,7 @@ import {
 } from '../constants.js';
 import { applyClaudeLine, hostPath, setPermissionMode } from './claudeParser.js';
 import { applyCodexLine, codexSessionMeta, parseCodexIndex } from './codexParser.js';
-import type { CheckPids, RegEntry } from './liveness.js';
+import type { CheckPids, PidResult, RegEntry } from './liveness.js';
 import { checkPids, domainOf, readRegistry } from './liveness.js';
 import type { Roots } from './roots.js';
 import type { SessionState } from './session.js';
@@ -224,6 +225,10 @@ export class Scanner {
   private closed = new Set<string>();
   /** Claude session id → when its live process started (registry `startedAt`). */
   private started = new Map<string, number>();
+  /** LOCAL ONLY: Claude session id → CPU/memory of its process tree, from the last check. */
+  private procs = new Map<string, NonNullable<AgentView['proc']>>();
+  /** `domain:pid:start` → last CPU seconds and when, for the CPU % between two checks. */
+  private cpuPrev = new Map<string, { cpuSec: number; at: number }>();
   /** file → mtime when it was turned away (closed / expired): skipped until it changes. */
   private rejected = new Map<string, number>();
   /** Codex session_index.jsonl per path: `mtime:size` read last + id → thread name. */
@@ -234,6 +239,8 @@ export class Scanner {
     private readonly rootsSource: Roots | (() => Promise<Roots>),
     private now: () => number = Date.now,
     private readonly pids: CheckPids = checkPids,
+    /** This PC's logical CPUs (os.cpus()), the base of a session's CPU %. */
+    private readonly cores: number = Math.max(1, cpus().length),
   ) {
     this.observedSince = now();
     if (typeof rootsSource !== 'function') this.roots = rootsSource;
@@ -262,10 +269,29 @@ export class Scanner {
     }
     const alive = new Set<string>();
     const dead = new Set<string>();
+    const procs = new Map<string, NonNullable<AgentView['proc']>>();
+    const cpuNext = new Map<string, { cpuSec: number; at: number }>();
+    const at = this.now();
     for (const [domain, entries] of byDomain) {
       if (entries.length === 0) continue;
-      const state = await this.pids(domain, entries).catch(() => new Map());
+      const state: PidResult = await this.pids(domain, entries).catch(() => new Map());
       for (const e of entries) {
+        const u = state.usage?.get(e.pid);
+        if (u) {
+          const key = `${domain}:${e.pid}:${e.procStart ?? ''}`;
+          const prev = this.cpuPrev.get(key);
+          cpuNext.set(key, { cpuSec: u.cpuSec, at });
+          const p = procs.get(e.sessionId) ?? { mem: 0 };
+          p.mem += u.mem;
+          if (prev && at > prev.at) {
+            // A share of this PC's every core, the PC bar's own base (systemLoad.ts): a WSL
+            // limited by .wslconfig `processors` still counts against the whole machine.
+            const pct =
+              (Math.max(0, u.cpuSec - prev.cpuSec) * 100_000) / (at - prev.at) / this.cores;
+            p.cpu = Math.min(100, Math.round(((p.cpu ?? 0) + pct) * 10) / 10);
+          }
+          procs.set(e.sessionId, p);
+        }
         const st = state.get(e.pid) ?? 'unknown';
         if (st === 'alive' && e.startedAt !== undefined)
           this.started.set(e.sessionId, Math.max(this.started.get(e.sessionId) ?? 0, e.startedAt));
@@ -282,6 +308,8 @@ export class Scanner {
       const ids = root === undefined ? undefined : registered.get(root);
       if (ids && !ids.has(s.id)) dead.add(s.id);
     }
+    this.procs = procs;
+    this.cpuPrev = cpuNext;
     // WSL sessions not checked this cycle keep their last verdict.
     const kept = [...this.closed].filter((id) => !dead.has(id) && !alive.has(id));
     this.closed = new Set([...kept, ...[...dead].filter((id) => !alive.has(id))]);
@@ -530,6 +558,8 @@ export class Scanner {
         // never a subagent's task prompt (that is the work itself).
         const title = this.titleOf(t.s, brief);
         if (title) for (const v of views) v.title = title;
+        const proc = !brief && t.s.kind === 'main' ? this.procs.get(t.s.id) : undefined;
+        if (proc) views[0].proc = { ...proc };
         return views;
       });
   }

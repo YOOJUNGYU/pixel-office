@@ -214,6 +214,7 @@ export interface OfficeAgentMessage {
   diff?: AgentDiff;
   heat?: AgentHeat;
   ctx?: AgentContext;
+  proc?: AgentProc;
   title?: string;
   usage?: AgentUsage;
   seat?: string;
@@ -261,6 +262,11 @@ export interface AgentHeat {
 export interface AgentContext {
   used: number;
   window: number;
+}
+
+export interface AgentProc {
+  cpu?: number;
+  mem: number;
 }
 
 export interface AgentUsage {
@@ -605,6 +611,7 @@ export interface UsageNow {
   today: number;
   scanning: boolean;
   limits?: UsageLimit[];
+  system?: SystemLoad;
 }
 
 export interface UsageLimit {
@@ -613,6 +620,13 @@ export interface UsageLimit {
   usedPct: number;
   resetsInSec: number;
   ageSec: number;
+}
+
+export interface SystemLoad {
+  cpu: number;
+  cores: number;
+  memUsed: number;
+  memTotal: number;
 }
 
 export interface UsageLoaded {

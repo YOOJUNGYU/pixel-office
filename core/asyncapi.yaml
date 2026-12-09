@@ -763,6 +763,30 @@ components:
           description: The provider's own rate-limit windows, as last written in this PC's transcripts (Codex token_count rate_limits; Claude writes none). Absent = none known.
           items:
             $ref: '#/components/schemas/UsageLimit'
+        system:
+          $ref: '#/components/schemas/SystemLoad'
+
+    SystemLoad:
+      description: This PC's overall load (every process, not only agents), sampled every second while the usage panel is open.
+      type: object
+      additionalProperties: false
+      required: [cpu, cores, memUsed, memTotal]
+      properties:
+        cpu:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Busy share of all cores together since the previous usageNow, %.
+        cores:
+          type: integer
+          minimum: 1
+        memUsed:
+          type: integer
+          minimum: 0
+          description: Bytes in use (total minus what the OS reports as available).
+        memTotal:
+          type: integer
+          minimum: 1
 
     UsageLimit:
       type: object
@@ -1406,6 +1430,8 @@ components:
           $ref: '#/components/schemas/AgentHeat'
         ctx:
           $ref: '#/components/schemas/AgentContext'
+        proc:
+          $ref: '#/components/schemas/AgentProc'
         title:
           type: string
           maxLength: 60
@@ -1417,6 +1443,22 @@ components:
           description: A LAN peer's agent only, the seat uid its own PC sat it in.
         peer:
           $ref: '#/components/schemas/PeerInfoMessage'
+
+    AgentProc:
+      description: This PC's Claude main sessions only (never sent to peers) — CPU and memory of the session's process tree (Linux/WSL pids Claude registers; none for Codex, Claude Desktop or Windows/macOS-native Claude).
+      type: object
+      additionalProperties: false
+      required: [mem]
+      properties:
+        cpu:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: CPU % over the last liveness check, a share of the whole machine (100 = every core); absent after the first check.
+        mem:
+          type: integer
+          minimum: 0
+          description: Resident memory in bytes.
 
     AgentContext:
       description: Context window use (this PC's agents; LAN peers' since 1.0.65).

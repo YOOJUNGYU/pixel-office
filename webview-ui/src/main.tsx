@@ -9,6 +9,8 @@ import { ReplacedPanel } from './lan/ReplacedPanel.js';
 import { ServerPanel } from './lan/ServerPanel.js';
 import { TranscriptWindow } from './lan/TranscriptWindow.js';
 import { popoutFind, popoutId } from './lan/transcriptWindows.js';
+import { UsageOnly } from './lan/UsageOnly.js';
+import { storedViewMode } from './lan/viewMode.js';
 import { Composer } from './mobile/Composer.js';
 import { initPwa } from './pwa.js';
 import { isBrowserRuntime } from './runtime';
@@ -30,10 +32,11 @@ async function main() {
     );
     return;
   }
-  startWardrobe(); // the office page only: decodes the wardrobe art in the background
+  const usageOnly = storedViewMode() === 'usage';
+  if (!usageOnly) startWardrobe(); // the office page only: decodes the wardrobe art in the background
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      {usageOnly ? <UsageOnly /> : <App />}
       {/* Dev has no server (browserMock): the transport never connects. */}
       {!import.meta.env.DEV && <ServerPanel />}
       {!import.meta.env.DEV && <ReplacedPanel />}

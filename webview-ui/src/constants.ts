@@ -1000,6 +1000,8 @@ export const SESSION_RANK_INDENT_PX = 26;
 
 /** localStorage: other PCs' agents' speech bubbles, 'off' = hidden (top-left toggle). */
 export const OTHERS_BUBBLES_KEY = 'pixel-office.othersBubbles';
+/** Desktop page mode, per viewer: 'usage' = the usage panel alone (like the phone), else the office. */
+export const VIEW_MODE_KEY = 'pixel-office.viewMode';
 
 /** Session window legends (activity strip, minimap): gap to what they explain, and the minimap
  *  legend's height kept inside the strip (it follows the pointer down). */
@@ -1053,3 +1055,9 @@ export const MANUAL_COLORS = {
   chatBg: '#ffffff',
   confetti: ['#ff5c6a', '#ffd23a', '#3fd07a', '#4aa8ff', '#b39dff'],
 } as const;
+
+/** This PC's load in the usage panel: CPU / memory % from which it reads 보통, 높음, 위험. */
+export const SYSTEM_LOAD_LEVELS = [50, 75, 90] as const;
+/** Usage-only mode's always-on-top window (Document Picture-in-Picture): its first size. */
+export const PIP_WIDTH_PX = 460;
+export const PIP_HEIGHT_PX = 600;

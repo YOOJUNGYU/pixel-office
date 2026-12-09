@@ -74,6 +74,8 @@ export const WSL_LIST_TIMEOUT_MS = 3_000;
 export const CLAUDE_SESSIONS_DIR_NAME = 'sessions';
 /** One `wsl.exe` per running distro per discover cycle checks the registry pids in that distro. */
 export const WSL_PROC_TIMEOUT_MS = 3_000;
+/** Most output the process-tree dump (one stat line per process) may give: ~16k processes. */
+export const PROC_TREE_MAX_BYTES = 8 * 1024 * 1024;
 /** A Codex session whose turn ended (task_complete / turn_aborted) leaves after this since its last line. */
 export const CODEX_ENDED_TTL_MS = 10 * 60_000;
 /** A Codex shell nobody polled for this long leaves: Codex records an exit only when the model

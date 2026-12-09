@@ -6,12 +6,18 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { OfficeAgent } from '../../../core/src/lan.js';
 import { heatOf } from '../../../core/src/lan.js';
-import type { UsageLimit, UsageLoaded, UsageRange } from '../../../core/src/messages.js';
+import type {
+  SystemLoad,
+  UsageLimit,
+  UsageLoaded,
+  UsageRange,
+} from '../../../core/src/messages.js';
 import {
   LAN_PROVIDER_BADGE_FG,
   LAN_PROVIDER_COLORS,
   LIMIT_PACE_WARN_PTS,
   LIMIT_STALE_SEC,
+  SYSTEM_LOAD_LEVELS,
   USAGE_CACHE_H,
   USAGE_DAILY_H,
   USAGE_MODEL_COLORS,
@@ -31,7 +37,14 @@ import { DayBars, HBars, ShareBar, Swatch } from './UsageCharts.js';
 import { hitRate } from './usageCharts.js';
 import { cacheChipText, limitPace, spanText, windowName } from './usageLimits.js';
 import { useResizable } from './usagePanelSize.js';
-import { modelFamily, modelLabel, tokensText } from './usageSignals.js';
+import {
+  bytesText,
+  loadLevel,
+  modelFamily,
+  modelLabel,
+  procText,
+  tokensText,
+} from './usageSignals.js';
 
 const RANGES: UsageRange[] = ['7d', '30d', 'all'];
 
@@ -53,9 +66,12 @@ export function UsagePanel({
   onClose,
   onPairPhone,
   nowFooter,
+  headerExtra,
 }: {
   onClose?: () => void;
   onPairPhone?: () => void;
+  /** Buttons at the right end of the tab row, before × (the desktop mode switch). */
+  headerExtra?: ReactNode;
   /** A last row inside the live-agents box (the phone's new-session button). */
   nowFooter?: ReactNode;
 }) {
@@ -63,9 +79,12 @@ export function UsagePanel({
   const [range, setRange] = useState<UsageRange>(storedRange);
   const [view, setView] = useState<'usage' | 'sessions'>('usage');
   const rangeRef = useRef(range);
-  const [now, setNow] = useState<{ today: number; scanning?: boolean; limits?: UsageLimit[] }>({
-    today: 0,
-  });
+  const [now, setNow] = useState<{
+    today: number;
+    scanning?: boolean;
+    limits?: UsageLimit[];
+    system?: SystemLoad;
+  }>({ today: 0 });
   const [data, setData] = useState<UsageLoaded | null>(null);
   const [agents, setAgents] = useState<OfficeAgent[]>([]);
   const box = useResizable(USAGE_PANEL_SIZE_KEY);
@@ -74,7 +93,12 @@ export function UsagePanel({
     () =>
       transport.onMessage((msg) => {
         if (msg.type === 'usageNow')
-          setNow({ today: msg.today, scanning: msg.scanning, limits: msg.limits });
+          setNow({
+            today: msg.today,
+            scanning: msg.scanning,
+            limits: msg.limits,
+            system: msg.system,
+          });
         else if (msg.type === 'usageLoaded') {
           if (msg.range === rangeRef.current) setData(msg);
         } else if (msg.type === 'officeSnapshot') {
@@ -139,6 +163,7 @@ export function UsagePanel({
             {t(`usage.view.${v}`)}
           </button>
         ))}
+        {headerExtra}
         {onClose && (
           <button
             onClick={onClose}
@@ -185,6 +210,7 @@ export function UsagePanel({
             </>
           ) : (
             <>
+              {now.system && <System load={now.system} />}
               <NowPanel agents={agents} today={now.today} scanning={scanning} footer={nowFooter} />
               {!!now.limits?.length && <Limits limits={now.limits} />}
               {data?.range === range ? (
@@ -248,6 +274,58 @@ function NowPanel({
       ))}
       {footer}
     </section>
+  );
+}
+
+/** This PC as a whole (every process): CPU | memory, one row, each half a bar coloured by load. */
+function System({ load }: { load: SystemLoad }) {
+  const memPct = (load.memUsed / load.memTotal) * 100;
+  return (
+    <section data-system className="pixel-panel flex gap-16 px-10 py-6">
+      <LoadBar
+        name="CPU"
+        pct={load.cpu}
+        value={`${load.cpu.toFixed(0)}%`}
+        free={t('system.free', { n: `${(100 - load.cpu).toFixed(0)}%` })}
+      />
+      <LoadBar
+        name={t('system.mem')}
+        pct={memPct}
+        value={`${bytesText(load.memUsed)}/${bytesText(load.memTotal)}`}
+        free={t('system.free', { n: bytesText(load.memTotal - load.memUsed) })}
+      />
+    </section>
+  );
+}
+
+function LoadBar({
+  name,
+  pct,
+  value,
+  free,
+}: {
+  name: string;
+  pct: number;
+  value: string;
+  free: string;
+}) {
+  const p = Math.min(100, Math.max(0, pct));
+  const level = loadLevel(p, SYSTEM_LOAD_LEVELS);
+  return (
+    <div
+      data-load={level}
+      title={free}
+      className={`flex-1 min-w-0 flex items-center gap-6 text-xs load-${level}`}
+    >
+      <span className="shrink-0 font-bold">{name}</span>
+      <span
+        className="flex-1 min-w-[24px] h-8"
+        style={{
+          background: `linear-gradient(to right, var(--load) ${p}%, var(--ctx-track) ${p}%)`,
+        }}
+      />
+      <span className="shrink-0 font-mono">{value}</span>
+    </div>
   );
 }
 
@@ -369,6 +447,11 @@ function NowRow({ a, parent }: { a: OfficeAgent; parent?: OfficeAgent }) {
         {family && (
           <span className="text-xs font-bold" style={{ color: USAGE_MODEL_COLORS[family] }}>
             {modelLabel(u?.model)}
+          </span>
+        )}
+        {a.proc && (
+          <span data-proc className="font-mono text-xs text-text-muted" title={t('proc.tip')}>
+            {procText(a.proc)}
           </span>
         )}
         {cacheChipText(a) && (

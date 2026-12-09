@@ -6,7 +6,11 @@ import { execFile } from 'node:child_process';
 import { readdir, readFile, readlink } from 'node:fs/promises';
 import * as path from 'node:path';
 
-import { CLAUDE_SESSIONS_DIR_NAME, WSL_PROC_TIMEOUT_MS } from '../constants.js';
+import {
+  CLAUDE_SESSIONS_DIR_NAME,
+  PROC_TREE_MAX_BYTES,
+  WSL_PROC_TIMEOUT_MS,
+} from '../constants.js';
 
 export interface RegEntry {
   pid: number;
@@ -22,8 +26,17 @@ export interface RegEntry {
 }
 
 export type PidState = 'alive' | 'dead' | 'unknown';
+/** CPU time and memory of a registry pid and every process under it (its shells, tools). */
+export interface ProcSample {
+  /** Seconds of CPU used so far: own + reaped children's, of the whole tree. */
+  cpuSec: number;
+  /** Resident memory of the live tree, bytes. */
+  mem: number;
+}
+/** Pid verdicts; `usage` = samples of the alive pids whose tree could be read. */
+export type PidResult = Map<number, PidState> & { usage?: Map<number, ProcSample> };
 /** `domain` = 'local' or a WSL distro name (checked from Windows through wsl.exe). */
-export type CheckPids = (domain: string, entries: RegEntry[]) => Promise<Map<number, PidState>>;
+export type CheckPids = (domain: string, entries: RegEntry[]) => Promise<PidResult>;
 
 /** The checker's own pid domain: Linux pid namespace (`pid:[…]`) + machine id. */
 export interface SelfDomain {
@@ -155,35 +168,116 @@ export async function checkLocal(
   return out;
 }
 
+// Every process's stat line, read by the shell's own `read` (no process per file): the
+// trees under the registry pids. Rides the liveness check that runs anyway (no extra wsl.exe).
+const TREE_SCRIPT =
+  'echo "clk $(getconf CLK_TCK) $(getconf PAGESIZE)"; ' +
+  'for f in /proc/[0-9]*/stat; do read -r l < "$f" && echo "t $l"; done 2>/dev/null';
+
 // Pids arrive as arguments ("$@"), never inside the script text.
 const WSL_SCRIPT =
   'echo "self $(readlink /proc/self/ns/pid) $(cat /etc/machine-id 2>/dev/null)"; ' +
-  'for p in "$@"; do s=$(cat /proc/$p/stat 2>/dev/null) && echo "$p ${s##*) }" || echo "$p -"; done';
+  'for p in "$@"; do s=$(cat /proc/$p/stat 2>/dev/null) && echo "$p ${s##*) }" || echo "$p -"; done; ' +
+  TREE_SCRIPT;
+
+/**
+ * CPU seconds and resident bytes of each root's process tree, from TREE_SCRIPT output
+ * (`clk <hz> <page>`, then `t <stat line>` per process). CPU = utime+stime+cutime+cstime
+ * of every process in the tree, so a child's time stays counted after it is reaped.
+ */
+export function treeUsage(out: string, roots: number[]): Map<number, ProcSample> {
+  let hz = 0;
+  let page = 0;
+  const procs = new Map<number, { ppid: number; ticks: number; rss: number }>();
+  for (const line of out.split(/\r?\n/)) {
+    if (line.startsWith('clk ')) {
+      [hz, page] = line.slice(4).trim().split(' ').map(Number);
+      continue;
+    }
+    if (!line.startsWith('t ')) continue;
+    const pid = Number(line.slice(2, line.indexOf(' ', 2)));
+    const f = line
+      .slice(line.lastIndexOf(')') + 2)
+      .trim()
+      .split(' '); // fields from 3 on
+    if (!Number.isInteger(pid) || f.length < 22) continue;
+    procs.set(pid, {
+      ppid: Number(f[1]),
+      ticks: Number(f[11]) + Number(f[12]) + Number(f[13]) + Number(f[14]),
+      rss: Number(f[21]),
+    });
+  }
+  const out2 = new Map<number, ProcSample>();
+  if (!(hz > 0) || !(page > 0)) return out2;
+  const kids = new Map<number, number[]>();
+  for (const [pid, p] of procs) kids.set(p.ppid, [...(kids.get(p.ppid) ?? []), pid]);
+  for (const root of roots) {
+    if (!procs.has(root)) continue;
+    let ticks = 0;
+    let rss = 0;
+    const todo = [root];
+    const seen = new Set<number>();
+    while (todo.length) {
+      const pid = todo.pop()!;
+      if (seen.has(pid)) continue;
+      seen.add(pid);
+      const p = procs.get(pid);
+      if (!p) continue;
+      ticks += p.ticks || 0;
+      rss += p.rss || 0;
+      todo.push(...(kids.get(pid) ?? []));
+    }
+    out2.set(root, { cpuSec: ticks / hz, mem: rss * page });
+  }
+  return out2;
+}
+
+const alivePids = (m: Map<number, PidState>) =>
+  [...m].filter(([, st]) => st === 'alive').map(([pid]) => pid);
 
 /** Judge the entries from a WSL check's output (unknown for anything it can't vouch for). */
-export function judgeWsl(entries: RegEntry[], stdout: string | null): Map<number, PidState> {
-  const out = new Map<number, PidState>();
+export function judgeWsl(entries: RegEntry[], stdout: string | null): PidResult {
+  const out: PidResult = new Map<number, PidState>();
   const { self, procs } = stdout === null ? { self: null, procs: new Map() } : parseWslProc(stdout);
   for (const e of entries) {
     const known = sameDomain(e.pidDomain, self) && procs.has(e.pid);
     out.set(e.pid, known ? judge(e, procs.get(e.pid) as string | null) : 'unknown');
   }
+  if (stdout !== null) out.usage = treeUsage(stdout, alivePids(out));
   return out;
 }
 
-function checkWsl(distro: string, entries: RegEntry[]): Promise<Map<number, PidState>> {
+function checkWsl(distro: string, entries: RegEntry[]): Promise<PidResult> {
   const pids = [...new Set(entries.map((e) => String(e.pid)))].filter((p) => PID_RE.test(p));
   return new Promise((resolve) => {
     execFile(
       'wsl.exe',
       ['-d', distro, '-e', 'sh', '-c', WSL_SCRIPT, 'sh', ...pids],
-      { timeout: WSL_PROC_TIMEOUT_MS, windowsHide: true },
+      { timeout: WSL_PROC_TIMEOUT_MS, windowsHide: true, maxBuffer: PROC_TREE_MAX_BYTES },
       (err, stdout) => resolve(judgeWsl(entries, err ? null : String(stdout))),
+    );
+  });
+}
+
+/** This Linux host's trees (the same script WSL runs; nothing when no pid is alive here). */
+function localUsage(roots: number[]): Promise<Map<number, ProcSample> | undefined> {
+  if (roots.length === 0) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    execFile(
+      'sh',
+      ['-c', TREE_SCRIPT],
+      { timeout: WSL_PROC_TIMEOUT_MS, maxBuffer: PROC_TREE_MAX_BYTES },
+      (err, stdout) => resolve(err ? undefined : treeUsage(String(stdout), roots)),
     );
   });
 }
 
 export const checkPids: CheckPids = async (domain, entries) => {
   if (domain !== 'local') return checkWsl(domain, entries);
-  return checkLocal(entries, process.platform === 'linux' ? await localDomain() : null);
+  const out: PidResult = await checkLocal(
+    entries,
+    process.platform === 'linux' ? await localDomain() : null,
+  );
+  out.usage = await localUsage(alivePids(out));
+  return out;
 };

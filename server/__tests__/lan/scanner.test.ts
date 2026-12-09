@@ -25,6 +25,7 @@ import {
   parseWslProc,
   sameDomain,
   statStart,
+  treeUsage,
 } from '../../src/lan/liveness.js';
 import { AgentWatcher, Notifier } from '../../src/lan/notify.js';
 import { LanService } from '../../src/lan/office.js';
@@ -997,6 +998,49 @@ describe('liveness', () => {
     expect(domainOf('\\\\wsl.localhost\\Ubuntu\\home\\me\\.claude\\projects')).toBe('Ubuntu');
     expect(domainOf('\\\\wsl$\\Debian\\root\\.claude\\projects')).toBe('Debian');
     expect(domainOf('/home/me/.claude/projects')).toBe('local');
+  });
+});
+
+describe('process tree CPU/memory', () => {
+  // utime stime cutime cstime = fields 14-17, rss = 24 (rest index 11-14, 21)
+  const st = (pid: number, ppid: number, ticks: number, rss: number) =>
+    `t ${pid} (a b) S ${ppid} ${'0 '.repeat(9)}${ticks} 0 0 0 ${'0 '.repeat(6)}${rss} 0`;
+
+  it('treeUsage: sums a root and everything under it, not its siblings', () => {
+    const out = [
+      'clk 100 4096',
+      st(1, 0, 999, 999),
+      st(10, 1, 200, 100),
+      st(11, 10, 50, 10),
+      st(12, 11, 50, 10),
+      st(20, 1, 300, 300),
+    ].join('\n');
+    const m = treeUsage(out, [10, 20, 99]);
+    expect(m.get(10)).toEqual({ cpuSec: 3, mem: 120 * 4096 });
+    expect(m.get(20)).toEqual({ cpuSec: 3, mem: 300 * 4096 });
+    expect(m.has(99)).toBe(false); // gone
+    expect(treeUsage(st(10, 1, 1, 1), [10]).size).toBe(0); // no clk line: nothing
+  });
+
+  it('a main session gets CPU % between two checks and memory; peers (brief) never', async () => {
+    mkdirSync(join(dir, 'sessions'), { recursive: true });
+    writeFileSync(join(dir, 'sessions', '100.json'), JSON.stringify({ pid: 100, sessionId: 'p1' }));
+    writeFileSync(join(proj, 'p1.jsonl'), edit('a.ts'));
+    let now = t;
+    let cpuSec = 10;
+    const pids: CheckPids = async (_d, entries) =>
+      Object.assign(new Map(entries.map((e) => [e.pid, 'alive' as const])), {
+        usage: new Map([[100, { cpuSec, mem: 1000 }]]),
+      });
+    const s = new Scanner({ claude: [join(dir, 'claude')], codex: [] }, () => now, pids, 4);
+    await s.discover();
+    await s.poll();
+    expect(s.views()[0].proc).toEqual({ mem: 1000 }); // first check: no CPU % yet
+    now += 10_000;
+    cpuSec += 20; // two of four cores over 10 s
+    await s.discover();
+    expect(s.views()[0].proc).toEqual({ cpu: 50, mem: 1000 });
+    expect(s.views(true)[0].proc).toBeUndefined();
   });
 });
 

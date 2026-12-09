@@ -37,6 +37,7 @@ import {
   splitInline,
   toolFields,
 } from './transcriptFormat.js';
+import { procText } from './usageSignals.js';
 
 const BYTES_PER_KB = 1024;
 const PRE = 'm-0 px-8 py-6 font-mono text-xs leading-relaxed pixel-scrollbar border-2 [tab-size:2]';
@@ -448,6 +449,11 @@ function StatusBar({
           {agent && status !== 'ended' && (
             // The context share shows once: the precise one from the transcript when it has it.
             <SignalText a={ctx ? { ...agent, ctx: undefined } : agent} />
+          )}
+          {agent?.proc && status !== 'ended' && (
+            <span data-proc className="shrink-0 font-mono text-text-muted" title={t('proc.tip')}>
+              {procText(agent.proc)}
+            </span>
           )}
           {ctx && (
             <span

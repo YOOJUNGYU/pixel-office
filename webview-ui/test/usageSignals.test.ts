@@ -7,6 +7,7 @@ import {
   bigTrigger,
   burnTier,
   heatSignals,
+  loadLevel,
   modelFamily,
   modelLabel,
   sizeTier,
@@ -79,4 +80,12 @@ test("heatSignals: a peer's heat wins, demo usage falls back, none = plain", () 
   });
   assert.deepEqual(heatSignals({ usage: u(400_000, 80_000) }), { scale: 1.5, burn: 3 });
   assert.deepEqual(heatSignals({}), { scale: 1, burn: 0 });
+});
+
+test('loadLevel reads a % against the levels', () => {
+  const L = [50, 75, 90];
+  assert.deepEqual(
+    [0, 49.9, 50, 74, 75, 89, 90, 100].map((p) => loadLevel(p, L)),
+    ['ok', 'ok', 'busy', 'busy', 'high', 'high', 'critical', 'critical'],
+  );
 });

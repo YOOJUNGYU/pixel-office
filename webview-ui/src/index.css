@@ -541,6 +541,18 @@
   white-space: nowrap;
   color: var(--now-badge-fg);
 }
+.load-ok {
+  --load: var(--color-status-success);
+}
+.load-busy {
+  --load: var(--heat-1);
+}
+.load-high {
+  --load: var(--transcript-status-waiting);
+}
+.load-critical {
+  --load: var(--color-status-error);
+}
 .now-chip-waiting {
   background: var(--transcript-status-waiting);
 }
