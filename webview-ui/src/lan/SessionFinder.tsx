@@ -233,7 +233,7 @@ export function SessionRow({
         <OpenTerminal
           id={`usage:${s.key}`}
           short
-          className="self-stretch px-12 text-sm invisible group-hover:visible group-focus-within:visible"
+          className="self-stretch px-12 text-sm hidden group-hover:block group-focus-within:block"
         />
       )}
     </div>
