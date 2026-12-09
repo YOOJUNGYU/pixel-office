@@ -183,6 +183,7 @@ const ko = {
   'usage.window': '사용량',
   'usage.close': '사용량 닫기',
   'viewMode.toUsage': '사용량만 보기',
+  'viewMode.toUsageTip': '사용량 화면으로 바꿉니다 — 그동안 LAN·인터넷에 붙지 않습니다',
   'system.mem': '메모리',
   'pip.open': '📌 위에 띄우기',
   'pip.tip': '사용량 화면을 다른 프로그램 위에 늘 떠 있는 작은 창으로 띄웁니다',
@@ -190,6 +191,17 @@ const ko = {
   'pip.back': '여기로 되돌리기',
   'system.free': '여유 {n}',
   'viewMode.toOffice': '오피스 보기',
+  'modeChoice.title': '어떻게 쓰시겠어요?',
+  'modeChoice.sub':
+    '나중에 언제든 바꿀 수 있습니다 — 오피스 위쪽 탭 왼쪽 버튼 / 사용량 화면의 [오피스 보기]',
+  'modeChoice.office.title': '🏢 오피스 보기',
+  'modeChoice.office.alt': '오피스 화면 예시: 방마다 에이전트 캐릭터가 일하는 픽셀 사무실',
+  'modeChoice.office.body':
+    '에이전트가 픽셀 사무실의 캐릭터로 일합니다.\n같은 망(LAN)의 동료와 공개·팀 오피스를 함께 쓰고, 내 이름과 캐릭터가 그들에게 보입니다.',
+  'modeChoice.usage.title': '📊 사용량만 보기',
+  'modeChoice.usage.alt': '사용량 화면 예시: 토큰 사용량 차트와 실행 중인 세션 목록',
+  'modeChoice.usage.body':
+    '토큰 사용량·세션·PC 부하만 한 화면에 봅니다.\n다른 PC 와 아무것도 주고받지 않습니다 (LAN·인터넷 연결 없음).',
   'usage.state.waiting': '응답 대기',
   'usage.state.error': '오류',
   'usage.state.done': '완료',
@@ -324,9 +336,8 @@ const ko = {
   'resume.copy': '복사',
   'resume.copied': '복사됨',
   'resume.failed': '복사 실패',
-  'resume.note': '터미널에 붙여 넣으면 이 세션으로 다시 들어갑니다',
-  'resume.copyCmd': 'resume 명령 복사 — {cmd}',
   'resume.open': '터미널에서 열기',
+  'resume.openShort': '열기',
   'resume.openTip':
     '이 PC에서 터미널 창을 열고 바로 resume 합니다 (WSL 세션 → WSL bash, Windows 세션 → PowerShell, Mac → 터미널)',
   'resume.opened': '열었습니다',
@@ -915,7 +926,7 @@ const ko = {
     '왼쪽 위 📊 버튼을 누르면 사용량 패널이 열려요. 오른쪽·아래 끝과 모서리를 끌어 크기를 바꿀 수 있어요.\n"지금"에는 오늘 쓴 토큰과 일하는 에이전트별 토큰·모델·분당 사용량이 나와요.\n아래 기록은 7일/30일/전체: 날짜별 막대, 캐시 읽기, 프로젝트·모델 비중, 많이 쓴 세션 10개. 이 PC에서만 보여요.',
   'manual.sessionFinder.title': '세션 찾기',
   'manual.sessionFinder.body':
-    '사용량 패널의 세션 탭에 지난 세션이 최신순으로 나와요. 실제로 일한 시간, 도구 횟수, 고친 횟수도 함께.\n제목과 폴더로 찾고, [대화 내용까지]를 켜면 프롬프트와 답변에서 찾아요.\n결과를 누르면 대화 창이 그 자리에서 열리고 ↑/↓로 일치한 곳을 오갑니다.\n행에 마우스를 올리면 ⧉ 단추가 나와요. 누르면 `cd <시작 폴더> && claude --resume <세션 ID>`가 복사됩니다. 대화 창 헤더의 [ID]는 세션 ID·시작 폴더·명령을 보여 주고 각각 복사합니다. [터미널에서 열기]는 이 PC에 터미널 창을 열어 바로 resume 합니다.',
+    '사용량 패널의 세션 탭에 지난 세션이 최신순으로 나와요. 실제로 일한 시간, 도구 횟수, 고친 횟수도 함께.\n제목과 폴더로 찾고, [대화 내용까지]를 켜면 프롬프트와 답변에서 찾아요.\n결과를 누르면 대화 창이 그 자리에서 열리고 ↑/↓로 일치한 곳을 오갑니다.\n행에 마우스를 올리면 [열기] 단추가 나와요. 누르면 이 PC에 터미널 창이 열려 바로 그 세션으로 resume 합니다. 대화 창 상태 줄 오른쪽 끝의 [터미널에서 열기]도 같습니다. 헤더의 [ID]는 세션 ID·시작 폴더·`cd <시작 폴더> && claude --resume <세션 ID>` 명령을 보여 주고 각각 복사합니다.',
   'manual.codexLimits.title': 'Codex 한도',
   'manual.codexLimits.body':
     'Codex를 쓰면 사용량 패널에 5시간·주간 한도를 몇 % 썼는지 나와요.\n남은 시간에 비해 빨리 쓰는지(⇡) 여유 있는지(⇣), 이 속도면 언제 한도에 닿는지도 알려 줘요.\nClaude는 기록에 한도를 남기지 않아 보여 줄 수 없어요.',
@@ -1217,6 +1228,7 @@ const en: Record<Key, string> = {
   'usage.window': 'Usage',
   'usage.close': 'Close usage',
   'viewMode.toUsage': 'Usage only',
+  'viewMode.toUsageTip': 'Switch to the usage page — no LAN or internet connection meanwhile',
   'system.mem': 'Memory',
   'pip.open': '📌 Keep on top',
   'pip.tip': 'Show usage in a small window that stays above every other app',
@@ -1224,6 +1236,18 @@ const en: Record<Key, string> = {
   'pip.back': 'Bring it back here',
   'system.free': '{n} free',
   'viewMode.toOffice': 'Show office',
+  'modeChoice.title': 'How do you want to use it?',
+  'modeChoice.sub':
+    'You can switch any time — the button left of the office tabs / [Show office] on the usage page',
+  'modeChoice.office.title': '🏢 Office',
+  'modeChoice.office.alt':
+    'Office example: a pixel office where agent characters work in each room',
+  'modeChoice.office.body':
+    'Your agents work as characters in a pixel office.\nShare the public and team offices with colleagues on your network; they see your name and character.',
+  'modeChoice.usage.title': '📊 Usage only',
+  'modeChoice.usage.alt': 'Usage example: token usage charts and the running sessions',
+  'modeChoice.usage.body':
+    'Token usage, sessions and PC load on one screen.\nNothing is exchanged with other PCs (no LAN, no internet connection).',
   'usage.state.waiting': 'Waiting',
   'usage.state.error': 'Error',
   'usage.state.done': 'Done',
@@ -1359,9 +1383,8 @@ const en: Record<Key, string> = {
   'resume.copy': 'Copy',
   'resume.copied': 'Copied',
   'resume.failed': 'Copy failed',
-  'resume.note': 'Paste it into a terminal to reenter this session',
-  'resume.copyCmd': 'Copy the resume command — {cmd}',
   'resume.open': 'Open in terminal',
+  'resume.openShort': 'Open',
   'resume.openTip':
     'Opens a terminal window on this PC already resuming it (WSL session → WSL bash, Windows session → PowerShell, Mac → Terminal)',
   'resume.opened': 'Opened',
@@ -1949,7 +1972,7 @@ const en: Record<Key, string> = {
     "The 📊 button top left opens the usage panel; drag its right or bottom edge or its corner to resize it.\nNow: today's tokens and each working agent's tokens, model and rate per minute.\nHistory over 7 days / 30 days / all: daily bars, cache reads, projects and models, the top 10 sessions. Only this PC sees it.",
   'manual.sessionFinder.title': 'Finding sessions',
   'manual.sessionFinder.body':
-    "The usage panel's Sessions tab lists past sessions newest first, with active time, tool calls and edits.\nSearch titles and folders, or turn on Conversations too to search prompts and replies.\nA hit opens the session window right there; ↑/↓ moves between matches.\nHover a row for the ⧉ button: it copies `cd <start folder> && claude --resume <session id>`. [ID] in the session window's header shows the session id, start folder and command, each with Copy; Open in terminal opens a terminal window on this PC already resuming it.",
+    "The usage panel's Sessions tab lists past sessions newest first, with active time, tool calls and edits.\nSearch titles and folders, or turn on Conversations too to search prompts and replies.\nA hit opens the session window right there; ↑/↓ moves between matches.\nHover a row for the Open button: it opens a terminal window on this PC already resuming that session. Open in terminal at the right end of the session window's status line does the same. [ID] in its header shows the session id, start folder and `cd <start folder> && claude --resume <session id>`, each with Copy.",
   'manual.codexLimits.title': 'Codex limits',
   'manual.codexLimits.body':
     'With Codex, the usage panel shows how much of the 5-hour and weekly limits you used,\nwhether you are ahead (⇡) or behind (⇣) an even pace, and when you would hit the limit at this rate.\nClaude writes no limits to its logs, so none are shown for it.',

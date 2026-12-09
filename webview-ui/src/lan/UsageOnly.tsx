@@ -1,31 +1,26 @@
 // Desktop "usage only" mode: the page is the usage panel alone, like the phone (no office,
-// no characters). Chosen per viewer and kept in localStorage, so the next start opens in it.
+// no characters, no LAN). Kept by the server (config.json), mirrored in localStorage.
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { ThemeToggle } from '../components/ZoomControls.js';
-import { PIP_HEIGHT_PX, PIP_WIDTH_PX, VIEW_MODE_KEY } from '../constants.js';
+import { PIP_HEIGHT_PX, PIP_WIDTH_PX } from '../constants.js';
 import { t, useLang } from '../i18n.js';
 import { NewSession } from '../mobile/NewSession.js';
 import { UsagePanel } from './UsagePanel.js';
 import type { ViewMode } from './viewMode.js';
+import { switchViewMode } from './viewMode.js';
 
-/** Switch the page's mode: remembered, then a reload starts the other UI from scratch. */
+/** Switch the page's mode: the server keeps it (and turns the LAN on/off), its answer reloads
+ *  the page into the other UI. */
 export function ViewModeButton({ to }: { to: ViewMode }) {
   useLang();
   const label = t(to === 'usage' ? 'viewMode.toUsage' : 'viewMode.toOffice');
   return (
     <button
       data-view-mode={to}
-      onClick={() => {
-        try {
-          localStorage.setItem(VIEW_MODE_KEY, to);
-        } catch {
-          return; // storage blocked: the reload would come back in the same mode
-        }
-        location.reload();
-      }}
+      onClick={() => switchViewMode(to)}
       title={label}
       className="shrink-0 bg-bg-dark border-0 border-l-2 border-border rounded-none px-10 text-xs text-text-muted hover:text-text cursor-pointer"
     >

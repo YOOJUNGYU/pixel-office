@@ -14,8 +14,7 @@ import { t } from '../i18n.js';
 import { transport } from '../transport/index.js';
 import { useLiveState } from './liveSessions.js';
 import { Loading } from './Loading.js';
-import { resumeCommand } from './resume.js';
-import { CopyButton } from './ResumeInfo.js';
+import { OpenTerminal } from './ResumeInfo.js';
 import type { LiveState } from './transcript.js';
 import { openPopout } from './transcriptWindows.js';
 import { tokensText } from './usageSignals.js';
@@ -156,14 +155,11 @@ export function SessionRow({
           t('sessions.edits', { n: String(s.edits ?? 0) }),
         ].join(' · ')
       : '';
-  // The phone copies from the session window only (no hover there).
-  const cmd =
-    s.exists && document.documentElement.dataset.mobile !== 'true'
-      ? resumeCommand(s.provider, s.key, s.cwd)
-      : '';
+  // [열기] opens a terminal on this PC: never on the phone (no hover, and not its PC).
+  const canOpen = s.exists && document.documentElement.dataset.mobile !== 'true';
   const open = () => openPopout(`usage:${s.key}`, find);
   return (
-    // A div, not a <button>: the copy button sits inside the row's line.
+    // A div, not a <button>: the [열기] button sits inside the row's line.
     <div
       role="button"
       tabIndex={0}
@@ -209,11 +205,10 @@ export function SessionRow({
           <span className="shrink-0 max-w-[25%] truncate text-xs text-text-muted">{s.folder}</span>
         )}
         <span className="flex-1" />
-        {cmd && (
-          <CopyButton
-            text={cmd}
-            title={t('resume.copyCmd', { cmd })}
-            icon
+        {canOpen && (
+          <OpenTerminal
+            id={`usage:${s.key}`}
+            short
             className="invisible group-hover:visible group-focus-within:visible"
           />
         )}

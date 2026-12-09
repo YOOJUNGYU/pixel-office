@@ -7,8 +7,18 @@ import { t } from '../i18n.js';
 import { post } from '../mobile/api.js';
 import { copyText, resumeCommand } from './resume.js';
 
-/** [터미널에서 열기]: the PC opens WSL bash / PowerShell / Terminal.app already resuming it. */
-function OpenTerminal({ id }: { id: string }) {
+/** [터미널에서 열기] (session window's status bar, far right): the PC opens WSL bash /
+ *  PowerShell / Terminal.app already resuming it. */
+export function OpenTerminal({
+  id,
+  short,
+  className = '',
+}: {
+  id: string;
+  /** A session row's [열기]: shorter label, and the click stays off the row. */
+  short?: boolean;
+  className?: string;
+}) {
   const [done, setDone] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -17,7 +27,8 @@ function OpenTerminal({ id }: { id: string }) {
       data-open-terminal
       disabled={busy}
       title={t('resume.openTip')}
-      onClick={() => {
+      onClick={(e) => {
+        e.stopPropagation();
         setBusy(true);
         void post('terminal', { id })
           .then(
@@ -30,9 +41,13 @@ function OpenTerminal({ id }: { id: string }) {
             setTimeout(() => setDone(null), OFFICE_COPIED_MS);
           });
       }}
-      className="self-start text-xs bg-btn-bg border-2 border-border rounded-none px-6 py-1 cursor-pointer hover:bg-btn-hover"
+      className={`shrink-0 text-xs bg-btn-bg border-2 border-border rounded-none cursor-pointer hover:bg-btn-hover ${short ? 'px-4 leading-none py-1' : 'px-6 py-1'} ${className}`}
     >
-      {done === null ? t('resume.open') : done ? t('resume.opened') : t('resume.openFailed')}
+      {done === null
+        ? t(short ? 'resume.openShort' : 'resume.open')
+        : done
+          ? t('resume.opened')
+          : t('resume.openFailed')}
     </button>
   );
 }
@@ -95,12 +110,10 @@ export function ResumeDetails({
   provider,
   session,
   cwd,
-  terminalId,
 }: {
   provider: string;
   session: string;
   cwd?: string;
-  terminalId?: string;
 }) {
   return (
     <div
@@ -110,8 +123,6 @@ export function ResumeDetails({
       <Row label={t('resume.id')} value={session} mono />
       {cwd && <Row label={t('resume.cwd')} value={cwd} mono />}
       <Row label={t('resume.cmd')} value={resumeCommand(provider, session, cwd)} mono />
-      <span className="text-text-muted">{t('resume.note')}</span>
-      {terminalId && <OpenTerminal id={terminalId} />}
     </div>
   );
 }

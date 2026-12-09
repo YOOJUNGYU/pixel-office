@@ -12,15 +12,20 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { LAN_HTTP_PORT, LAN_UDP_PORT } from '../../core/src/lan.js';
+import type { ViewMode } from '../../core/src/messages.js';
 import {
   buildAssetCache,
   loadAllCharacters,
   loadAllFurniture,
   loadAllPets,
 } from './assetReload.js';
-import type { AssetCache, ReloadAssetsSideEffect } from './clientMessageHandler.js';
+import type {
+  AssetCache,
+  ReloadAssetsSideEffect,
+  ViewModeControl,
+} from './clientMessageHandler.js';
 import { relayStateMessage } from './clientMessageHandler.js';
-import { readConfig } from './configPersistence.js';
+import { readConfig, writeConfig } from './configPersistence.js';
 import {
   LAN_HTTP_HOST,
   LAYOUT_FILE_DIR,
@@ -340,7 +345,22 @@ export async function main(boot = true): Promise<void> {
     pins,
     ...(relay && { relay }),
   });
-  if (!noPeers) {
+  // The desktop page's mode (config.json): usage = this PC stays off the LAN and the relay.
+  // Not chosen yet: a PC set up before the chooser existed keeps its LAN until it picks; a new
+  // one waits for the choice.
+  const storedMode = (): ViewMode | undefined => readConfig().standalone.viewMode || undefined;
+  const lanWanted = (): boolean =>
+    !noPeers && (storedMode() ?? (lan.profile.setUp ? 'office' : 'usage')) === 'office';
+  let lanOn = false;
+  const setLan = async (on: boolean): Promise<void> => {
+    if (on === lanOn) return;
+    lanOn = on;
+    if (!on) {
+      peerNet.stop();
+      relay?.want(false);
+      console.log('[Pixel Office] 사용량 모드: LAN·릴레이 연결을 끊었습니다');
+      return;
+    }
     try {
       await peerNet.start();
     } catch (err) {
@@ -351,7 +371,17 @@ export async function main(boot = true): Promise<void> {
       );
     }
     lan.net = peerNet;
-  }
+  };
+  await setLan(lanWanted());
+  const viewMode: ViewModeControl = {
+    get: storedMode,
+    set: (mode) => {
+      const config = readConfig();
+      config.standalone.viewMode = mode;
+      writeConfig(config);
+      void setLan(lanWanted());
+    },
+  };
 
   let shuttingDown = false;
   /** Quit and come back as the silently updated version (appBundle.restartMode). */
@@ -442,6 +472,7 @@ export async function main(boot = true): Promise<void> {
         setTimeout(() => void shutdown(), QUIT_DELAY_MS);
       },
       onQuitApp: quitApp,
+      viewMode,
       onWaitingPage: () => {
         pageWaiting = true;
       },
@@ -485,7 +516,8 @@ export async function main(boot = true): Promise<void> {
         local: scanner,
         settings: () => {
           const s = readConfig().standalone;
-          return { presence: s.notifyPresence, agents: s.notifyAgents };
+          // Usage mode: off the LAN, so nobody joins or leaves.
+          return { presence: s.notifyPresence && lanOn, agents: s.notifyAgents };
         },
       },
       tray,

@@ -5,6 +5,7 @@ import type {
   AssetCache,
   ClientMessageContext,
   ReloadAssetsSideEffect,
+  ViewModeControl,
 } from './clientMessageHandler.js';
 import { FileStateAdapter } from './fileStateAdapter.js';
 import { createHttpServer } from './httpServer.js';
@@ -42,6 +43,7 @@ export class PixelAgentsServer {
     lan?: LanService;
     onQuit?: () => void;
     onQuitApp?: () => void;
+    viewMode?: ViewModeControl;
     updater?: Updater;
     autostart?: ClientMessageContext['autostart'];
     onWaitingPage?: () => void;
@@ -63,6 +65,7 @@ export class PixelAgentsServer {
       lan: options?.lan,
       onQuit: options?.onQuit,
       onQuitApp: options?.onQuitApp,
+      viewMode: options?.viewMode,
       updater: options?.updater,
       autostart: options?.autostart,
       onWaitingPage: options?.onWaitingPage,

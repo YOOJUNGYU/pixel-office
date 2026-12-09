@@ -1,5 +1,10 @@
 import { isGameId, peerLabel } from '../../core/src/lan.js';
-import type { ClientMessage, OfficeErrorReason, RelayKickReason } from '../../core/src/messages.js';
+import type {
+  ClientMessage,
+  OfficeErrorReason,
+  RelayKickReason,
+  ViewMode,
+} from '../../core/src/messages.js';
 import { isPeerId } from '../../core/src/relay.js';
 import type { LoadedAssets, LoadedCharacterSprites, LoadedPetSprites } from './assetLoader.js';
 import { readConfig, writeConfig } from './configPersistence.js';
@@ -71,6 +76,8 @@ export interface ClientMessageContext {
   };
   /** Settings → 완전 종료. Absent in tests. */
   onQuitApp?: () => void;
+  /** The desktop page's mode (cli.ts: config.json + LAN on/off). Absent in tests. */
+  viewMode?: ViewModeControl;
   /** Live transcripts of this PC's agents, keyed by `client`. Absent in tests. */
   transcripts?: TranscriptService;
   /** The socket itself: a transcript subscription belongs to it (falls back to `send`). */
@@ -83,6 +90,23 @@ export interface ClientMessageContext {
     /** `token` = the admin token from config.json, read by the handler. */
     kick(id: string, token: string): Promise<{ ok: boolean; reason?: RelayKickReason }>;
   };
+}
+
+export interface ViewModeControl {
+  /** undefined = not chosen yet (the page shows the chooser). */
+  get(): ViewMode | undefined;
+  set(mode: ViewMode): void;
+}
+
+/** First message on every /ws connection (and the setViewMode answer). */
+export function officeAccessMessage(viewMode?: ViewModeControl) {
+  const mode = viewMode?.get();
+  return {
+    type: 'officeAccess',
+    readOnly: false,
+    version: APP_VERSION,
+    ...(mode && { viewMode: mode }),
+  } as const;
 }
 
 /** relayState for the page (handshake and every change). */
@@ -250,6 +274,14 @@ export function handleClientMessage(
 
     case 'quitApp':
       ctx.onQuitApp?.();
+      break;
+
+    // Answered with officeAccess: the page reloads into the mode it names.
+    case 'setViewMode':
+      if (ctx.viewMode && (msg.mode === 'office' || msg.mode === 'usage')) {
+        ctx.viewMode.set(msg.mode);
+        send(officeAccessMessage(ctx.viewMode));
+      }
       break;
 
     // The token stays in config.json: the page only learns whether one is set.
@@ -463,7 +495,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
 
   // 0. Access, first: a read-only office hides every control that would send
   // a change (all refused by refuseReadOnly), so it must know before it draws them.
-  send({ type: 'officeAccess', readOnly: ctx.privileged !== true, version: APP_VERSION });
+  send({ ...officeAccessMessage(ctx.viewMode), readOnly: ctx.privileged !== true });
 
   // 1. Assets (from server cache, loaded at startup via pngjs)
   if (cache) {
@@ -559,6 +591,7 @@ const KNOWN_CLIENT_TYPES: ReadonlySet<string> = new Set<ClientMessage['type']>([
   'checkUpdate',
   'setAutostart',
   'quitApp',
+  'setViewMode',
   'createOffice',
   'joinOffice',
   'leaveOffice',

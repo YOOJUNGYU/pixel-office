@@ -15,12 +15,14 @@ import type {
   AssetCache,
   ClientMessageContext,
   ReloadAssetsSideEffect,
+  ViewModeControl,
 } from './clientMessageHandler.js';
 import {
   directoryMessage,
   handleClientMessage,
   handleTranscriptMessage,
   layoutMessage,
+  officeAccessMessage,
   officesMessage,
   profileMessage,
   roomsMessage,
@@ -76,6 +78,8 @@ export interface HttpServerOptions {
   onQuit?: () => void;
   /** Settings → 완전 종료 (`quitApp`): quit without the updater's reopen marker. */
   onQuitApp?: () => void;
+  /** The desktop page's mode (first-start chooser; usage = off the LAN). Absent in tests. */
+  viewMode?: ViewModeControl;
   /** Update check/install; its messages go to every (loopback) socket. */
   updater?: Updater;
   /** Start at login. */
@@ -383,8 +387,9 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
       options.transcripts?.close(socket);
     });
     // Every connection learns the server version at once, a reconnect too (no new
-    // handshake): a page left open across an update reloads into the new version.
-    safeSend(socket, { type: 'officeAccess', readOnly: false, version: APP_VERSION });
+    // handshake): a page left open across an update reloads into the new version, and the
+    // mode it should be in (viewMode).
+    safeSend(socket, officeAccessMessage(options.viewMode));
 
     socket.on('message', (data: Buffer | string) => {
       try {
@@ -401,6 +406,7 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
           updater,
           autostart: options.autostart,
           onQuitApp: options.onQuitApp,
+          viewMode: options.viewMode,
           transcripts: options.transcripts,
           client: socket,
           relay: options.relay,

@@ -12,6 +12,8 @@ export interface AdapterSettings {
   notifyAgents: boolean;
   /** Relay admin token (kick from the internet public office); '' = none. Never sent to a page. */
   relayAdminToken: string;
+  /** The desktop page's mode (first-start chooser); '' = not chosen yet. 'usage' = no LAN, no relay. */
+  viewMode: '' | 'office' | 'usage';
 }
 
 /** All keys in AdapterSettings. Used by FileStateAdapter to map `pixel-agents.foo` → `foo`. */
@@ -20,6 +22,7 @@ export const ADAPTER_SETTING_KEYS = [
   'notifyPresence',
   'notifyAgents',
   'relayAdminToken',
+  'viewMode',
 ] as const;
 
 export type AdapterSettingKey = (typeof ADAPTER_SETTING_KEYS)[number];
@@ -36,6 +39,7 @@ const DEFAULT_ADAPTER_SETTINGS: AdapterSettings = {
   notifyPresence: true,
   notifyAgents: true,
   relayAdminToken: '',
+  viewMode: '',
 };
 
 function getConfigFilePath(): string {
@@ -62,6 +66,7 @@ function parseAdapterSettings(raw: unknown): AdapterSettings {
       typeof obj.relayAdminToken === 'string'
         ? obj.relayAdminToken
         : DEFAULT_ADAPTER_SETTINGS.relayAdminToken,
+    viewMode: obj.viewMode === 'office' || obj.viewMode === 'usage' ? obj.viewMode : '',
   };
 }
 

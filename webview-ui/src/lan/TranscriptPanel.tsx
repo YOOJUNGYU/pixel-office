@@ -26,7 +26,7 @@ import { isPromptEntry, type MapMark, mapMark, STRIP_ORDER } from './activityStr
 import { badgeColors } from './badgeColors.js';
 import type { Family } from './highlight.js';
 import { highlight, languageOf } from './highlight.js';
-import { ResumeDetails } from './ResumeInfo.js';
+import { OpenTerminal, ResumeDetails } from './ResumeInfo.js';
 import { SignalText } from './SignalText.js';
 import type { TranscriptState, TranscriptStatus } from './transcript.js';
 import { clampZoom, contextText, foldText, isAtBottom, jumpTarget } from './transcript.js';
@@ -283,12 +283,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
         </button>
       </div>
       {showResume && info?.session && (
-        <ResumeDetails
-          provider={info.provider}
-          session={info.session}
-          cwd={info.cwd}
-          terminalId={terminalId}
-        />
+        <ResumeDetails provider={info.provider} session={info.session} cwd={info.cwd} />
       )}
       {find && (
         <div
@@ -319,7 +314,13 @@ export const TranscriptPanel = memo(function TranscriptPanel({
           </button>
         </div>
       )}
-      <StatusBar status={status} activity={activity} agent={agent} context={state.context} />
+      <StatusBar
+        status={status}
+        activity={activity}
+        agent={agent}
+        context={state.context}
+        terminalId={info?.session ? terminalId : undefined}
+      />
       {mobile && info && !shell && (
         <>
           {mapSlot &&
@@ -425,11 +426,14 @@ function StatusBar({
   activity,
   agent,
   context,
+  terminalId,
 }: {
   status: TranscriptStatus;
   activity: string;
   agent?: OfficeAgent;
   context?: { used: number; window: number };
+  /** [터미널에서 열기] at the far right: this PC's window only (the phone passes none). */
+  terminalId?: string;
 }) {
   const ctx = context && contextText(context);
   const busy = status === 'thinking' || status === 'working' || status === 'waiting';
@@ -452,7 +456,7 @@ function StatusBar({
           {activity}
         </span>
       )}
-      {((agent && status !== 'ended') || ctx) && (
+      {((agent && status !== 'ended') || ctx || terminalId) && (
         <span className="ml-auto shrink-0 flex items-center gap-8 text-sm">
           {agent && status !== 'ended' && (
             // The context share shows once: the precise one from the transcript when it has it.
@@ -477,6 +481,7 @@ function StatusBar({
               {t('transcript.context')} {ctx.text}
             </span>
           )}
+          {terminalId && <OpenTerminal id={terminalId} />}
         </span>
       )}
     </div>

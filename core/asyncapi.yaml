@@ -132,6 +132,7 @@ components:
         - $ref: '#/components/schemas/CheckUpdate'
         - $ref: '#/components/schemas/SetAutostart'
         - $ref: '#/components/schemas/QuitApp'
+        - $ref: '#/components/schemas/SetViewMode'
         - $ref: '#/components/schemas/CreateOffice'
         - $ref: '#/components/schemas/JoinOffice'
         - $ref: '#/components/schemas/LeaveOffice'
@@ -412,6 +413,13 @@ components:
           description: >-
             The server's app version. A page whose bundle is another version
             (it reconnected to an updated server) reloads itself into the new one.
+        viewMode:
+          $ref: '#/components/schemas/ViewMode'
+          description: >-
+            The desktop page's mode, kept in config.json (/ws only). usage = the
+            usage panel alone, and this PC is not on the LAN or the relay. Absent
+            = not chosen yet: the page shows the first-start chooser (a page that
+            stored a choice before hands it over with setViewMode instead).
 
     UpdateAvailable:
       description: >-
@@ -1991,6 +1999,26 @@ components:
       properties:
         type:
           const: quitApp
+
+    SetViewMode:
+      description: >-
+        Pick the desktop page's mode (loopback browser only): stored in
+        config.json; usage takes this PC off the LAN and the relay, office puts
+        it back. Answered with officeAccess carrying the new viewMode, on which
+        the page reloads into that mode.
+      type: object
+      additionalProperties: false
+      required: [type, mode]
+      properties:
+        type:
+          const: setViewMode
+        mode:
+          $ref: '#/components/schemas/ViewMode'
+
+    ViewMode:
+      description: The desktop page's mode (office or the usage panel alone).
+      type: string
+      enum: [office, usage]
 
     SetRelayAdminToken:
       description: >-

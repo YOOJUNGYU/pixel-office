@@ -49,7 +49,6 @@ import { RoomPlates } from './lan/RoomPlates.js';
 import { RoomsPanel } from './lan/RoomsPanel.js';
 import { openPopout, usePopoutIds } from './lan/transcriptWindows.js';
 import { UpdateBanner } from './lan/UpdateBanner.js';
-import { ViewModeButton } from './lan/UsageOnly.js';
 import { UsagePanel } from './lan/UsagePanel.js';
 import { NewSession } from './mobile/NewSession.js';
 import { PairPhone } from './mobile/PairPhone.js';
@@ -759,7 +758,6 @@ function App() {
                 onClose={() => setTopPanel(null)}
                 onPairPhone={() => setTopPanel('qr')}
                 nowFooter={<NewSession />}
-                headerExtra={<ViewModeButton to="usage" />}
               />
             ) : qrOpen && !officeReadOnly && !isMobile ? (
               <PairPhone onClose={() => setTopPanel(null)} />

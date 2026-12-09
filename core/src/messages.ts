@@ -56,6 +56,7 @@ export type ClientMessage =
   | CheckUpdate
   | SetAutostart
   | QuitApp
+  | SetViewMode
   | CreateOffice
   | JoinOffice
   | LeaveOffice
@@ -167,7 +168,10 @@ export interface OfficeAccess {
   type: 'officeAccess';
   readOnly: boolean;
   version?: string;
+  viewMode?: ViewMode;
 }
+
+export type ViewMode = 'office' | 'usage';
 
 export interface SettingsLoaded {
   type: 'settingsLoaded';
@@ -744,6 +748,11 @@ export interface SetAutostart {
 
 export interface QuitApp {
   type: 'quitApp';
+}
+
+export interface SetViewMode {
+  type: 'setViewMode';
+  mode: ViewMode;
 }
 
 export interface CreateOffice {
