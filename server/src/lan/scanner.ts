@@ -33,7 +33,7 @@ import {
 } from '../constants.js';
 import { applyClaudeLine, hostPath, setPermissionMode } from './claudeParser.js';
 import { applyCodexLine, codexSessionMeta, parseCodexIndex } from './codexParser.js';
-import type { CheckPids, PidResult, RegEntry } from './liveness.js';
+import type { CheckPids, PidResult, ProcSample, RegEntry } from './liveness.js';
 import { checkPids, domainOf, readRegistry } from './liveness.js';
 import type { Roots } from './roots.js';
 import type { SessionState } from './session.js';
@@ -272,26 +272,34 @@ export class Scanner {
     const procs = new Map<string, NonNullable<AgentView['proc']>>();
     const cpuNext = new Map<string, { cpuSec: number; at: number }>();
     const at = this.now();
+    const add = (session: string, key: string, u: ProcSample) => {
+      const prev = this.cpuPrev.get(key);
+      cpuNext.set(key, { cpuSec: u.cpuSec, at });
+      const p = procs.get(session) ?? { mem: 0 };
+      p.mem += u.mem;
+      if (prev && at > prev.at) {
+        // A share of this PC's every core, the PC bar's own base (systemLoad.ts): a WSL
+        // limited by .wslconfig `processors` still counts against the whole machine.
+        const pct = (Math.max(0, u.cpuSec - prev.cpuSec) * 100_000) / (at - prev.at) / this.cores;
+        p.cpu = Math.min(100, Math.round(((p.cpu ?? 0) + pct) * 10) / 10);
+      }
+      procs.set(session, p);
+    };
+    // Domains with a shown Codex main session: their Codex processes are looked up too.
+    const codexIn = new Set(
+      [...this.files]
+        .filter(([, t]) => t.s.provider === 'codex' && t.s.kind === 'main')
+        .map(([file]) => domainOf(file)),
+    );
+    for (const d of codexIn) if (!byDomain.has(d)) byDomain.set(d, []);
     for (const [domain, entries] of byDomain) {
-      if (entries.length === 0) continue;
-      const state: PidResult = await this.pids(domain, entries).catch(() => new Map());
+      const codex = codexIn.has(domain);
+      if (entries.length === 0 && !codex) continue;
+      const state: PidResult = await this.pids(domain, entries, codex).catch(() => new Map());
+      for (const [id, u] of state.codex ?? []) add(id, `${domain}:codex:${id}`, u);
       for (const e of entries) {
         const u = state.usage?.get(e.pid);
-        if (u) {
-          const key = `${domain}:${e.pid}:${e.procStart ?? ''}`;
-          const prev = this.cpuPrev.get(key);
-          cpuNext.set(key, { cpuSec: u.cpuSec, at });
-          const p = procs.get(e.sessionId) ?? { mem: 0 };
-          p.mem += u.mem;
-          if (prev && at > prev.at) {
-            // A share of this PC's every core, the PC bar's own base (systemLoad.ts): a WSL
-            // limited by .wslconfig `processors` still counts against the whole machine.
-            const pct =
-              (Math.max(0, u.cpuSec - prev.cpuSec) * 100_000) / (at - prev.at) / this.cores;
-            p.cpu = Math.min(100, Math.round(((p.cpu ?? 0) + pct) * 10) / 10);
-          }
-          procs.set(e.sessionId, p);
-        }
+        if (u) add(e.sessionId, `${domain}:${e.pid}:${e.procStart ?? ''}`, u);
         const st = state.get(e.pid) ?? 'unknown';
         if (st === 'alive' && e.startedAt !== undefined)
           this.started.set(e.sessionId, Math.max(this.started.get(e.sessionId) ?? 0, e.startedAt));

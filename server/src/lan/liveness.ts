@@ -34,9 +34,18 @@ export interface ProcSample {
   mem: number;
 }
 /** Pid verdicts; `usage` = samples of the alive pids whose tree could be read. */
-export type PidResult = Map<number, PidState> & { usage?: Map<number, ProcSample> };
-/** `domain` = 'local' or a WSL distro name (checked from Windows through wsl.exe). */
-export type CheckPids = (domain: string, entries: RegEntry[]) => Promise<PidResult>;
+export type PidResult = Map<number, PidState> & {
+  usage?: Map<number, ProcSample>;
+  /** Codex session id → its process tree (the process holding its rollout file open). */
+  codex?: Map<string, ProcSample>;
+};
+/** `domain` = 'local' or a WSL distro name (checked from Windows through wsl.exe);
+ *  `codex` = also find the Codex processes there (a Codex session is shown from it). */
+export type CheckPids = (
+  domain: string,
+  entries: RegEntry[],
+  codex?: boolean,
+) => Promise<PidResult>;
 
 /** The checker's own pid domain: Linux pid namespace (`pid:[…]`) + machine id. */
 export interface SelfDomain {
@@ -174,6 +183,50 @@ const TREE_SCRIPT =
   'echo "clk $(getconf CLK_TCK) $(getconf PAGESIZE)"; ' +
   'for f in /proc/[0-9]*/stat; do read -r l < "$f" && echo "t $l"; done 2>/dev/null';
 
+// Codex has no registry: its process keeps the session's rollout file open, so the fd links of
+// processes named codex* say which session each one runs (`r <pid> <path>`).
+const CODEX_SCRIPT =
+  '; for p in /proc/[0-9]*; do c=; read -r c < "$p/comm"; case "$c" in codex*) ' +
+  'for f in "$p"/fd/*; do l=$(readlink "$f") && case "$l" in *rollout-*.jsonl) echo "r ${p#/proc/} $l";; esac; done;; ' +
+  'esac; done 2>/dev/null';
+const ROLLOUT_ID_RE = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/i;
+
+/**
+ * Codex session id → process tree, from TREE_SCRIPT + CODEX_SCRIPT output. The topmost holder
+ * of a rollout counts (its children are in its tree); a process holding several rollouts (an
+ * app-server serving several threads) is skipped: its tree can't be split between them.
+ */
+export function codexUsage(out: string): Map<string, ProcSample> {
+  const held = new Map<number, Set<string>>();
+  const ppid = new Map<number, number>();
+  for (const line of out.split(/\r?\n/)) {
+    if (line.startsWith('t ')) {
+      const f = line.slice(line.lastIndexOf(')') + 2).split(' ');
+      ppid.set(Number(line.slice(2, line.indexOf(' ', 2))), Number(f[1]));
+    }
+    const m = /^r (\d+) (.+)$/.exec(line);
+    const id = m && ROLLOUT_ID_RE.exec(m[2])?.[1];
+    if (!m || !id) continue;
+    const pid = Number(m[1]);
+    held.set(pid, (held.get(pid) ?? new Set()).add(id.toLowerCase()));
+  }
+  const roots = new Map<string, number>();
+  for (const [pid, ids] of held) {
+    if (ids.size !== 1) continue;
+    const [id] = ids;
+    if (held.get(ppid.get(pid) ?? -1)?.has(id)) continue; // a child of the holder
+    roots.set(id, roots.has(id) ? -1 : pid); // two separate holders: ambiguous
+  }
+  const pids = [...roots.values()].filter((p) => p > 0);
+  const usage = treeUsage(out, pids);
+  const result = new Map<string, ProcSample>();
+  for (const [id, pid] of roots) {
+    const u = usage.get(pid);
+    if (u) result.set(id, u);
+  }
+  return result;
+}
+
 // Pids arrive as arguments ("$@"), never inside the script text.
 const WSL_SCRIPT =
   'echo "self $(readlink /proc/self/ns/pid) $(cat /etc/machine-id 2>/dev/null)"; ' +
@@ -243,16 +296,19 @@ export function judgeWsl(entries: RegEntry[], stdout: string | null): PidResult 
     const known = sameDomain(e.pidDomain, self) && procs.has(e.pid);
     out.set(e.pid, known ? judge(e, procs.get(e.pid) as string | null) : 'unknown');
   }
-  if (stdout !== null) out.usage = treeUsage(stdout, alivePids(out));
+  if (stdout !== null) {
+    out.usage = treeUsage(stdout, alivePids(out));
+    out.codex = codexUsage(stdout);
+  }
   return out;
 }
 
-function checkWsl(distro: string, entries: RegEntry[]): Promise<PidResult> {
+function checkWsl(distro: string, entries: RegEntry[], codex: boolean): Promise<PidResult> {
   const pids = [...new Set(entries.map((e) => String(e.pid)))].filter((p) => PID_RE.test(p));
   return new Promise((resolve) => {
     execFile(
       'wsl.exe',
-      ['-d', distro, '-e', 'sh', '-c', WSL_SCRIPT, 'sh', ...pids],
+      ['-d', distro, '-e', 'sh', '-c', WSL_SCRIPT + (codex ? CODEX_SCRIPT : ''), 'sh', ...pids],
       { timeout: WSL_PROC_TIMEOUT_MS, windowsHide: true, maxBuffer: PROC_TREE_MAX_BYTES },
       (err, stdout) => resolve(judgeWsl(entries, err ? null : String(stdout))),
     );
@@ -260,24 +316,31 @@ function checkWsl(distro: string, entries: RegEntry[]): Promise<PidResult> {
 }
 
 /** This Linux host's trees (the same script WSL runs; nothing when no pid is alive here). */
-function localUsage(roots: number[]): Promise<Map<number, ProcSample> | undefined> {
-  if (roots.length === 0) return Promise.resolve(undefined);
+// ponytail: Linux /proc only; Windows/macOS-native Codex shows no CPU/memory.
+function localUsage(roots: number[], codex: boolean): Promise<string | undefined> {
+  if (process.platform !== 'linux' || (roots.length === 0 && !codex))
+    return Promise.resolve(undefined);
   return new Promise((resolve) => {
     execFile(
       'sh',
-      ['-c', TREE_SCRIPT],
+      ['-c', TREE_SCRIPT + (codex ? CODEX_SCRIPT : '')],
       { timeout: WSL_PROC_TIMEOUT_MS, maxBuffer: PROC_TREE_MAX_BYTES },
-      (err, stdout) => resolve(err ? undefined : treeUsage(String(stdout), roots)),
+      (err, stdout) => resolve(err ? undefined : String(stdout)),
     );
   });
 }
 
-export const checkPids: CheckPids = async (domain, entries) => {
-  if (domain !== 'local') return checkWsl(domain, entries);
+export const checkPids: CheckPids = async (domain, entries, codex = false) => {
+  if (domain !== 'local') return checkWsl(domain, entries, codex);
   const out: PidResult = await checkLocal(
     entries,
     process.platform === 'linux' ? await localDomain() : null,
   );
-  out.usage = await localUsage(alivePids(out));
+  const roots = alivePids(out);
+  const stdout = await localUsage(roots, codex);
+  if (stdout !== undefined) {
+    out.usage = treeUsage(stdout, roots);
+    if (codex) out.codex = codexUsage(stdout);
+  }
   return out;
 };

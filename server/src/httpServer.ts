@@ -42,6 +42,7 @@ import {
 import type { FileStateAdapter } from './fileStateAdapter.js';
 import type { LanService } from './lan/office.js';
 import { systemSampler } from './lan/systemLoad.js';
+import { openTerminal, terminalLaunch } from './lan/terminal.js';
 import type { TranscriptService } from './lan/transcript.js';
 import type { Updater } from './lan/updater.js';
 import { APP_VERSION } from './lan/updater.js';
@@ -479,6 +480,18 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     return connecting;
   }
   if (options.prompts) promptRoutes(app, options.prompts, () => 'desktop');
+  // [터미널에서 열기]: this PC only (the loopback gate above), never on the phone listener.
+  const transcripts = options.transcripts;
+  if (transcripts) {
+    app.post<{ Body: { id?: unknown } }>('/api/terminal', async (req, reply) => {
+      const id = typeof req.body?.id === 'string' ? req.body.id : '';
+      const src = transcripts.source.transcriptOf(id);
+      if (!src?.resume) return reply.code(404).send({ error: 'unknown' });
+      const launch = terminalLaunch({ file: src.file, provider: src.provider, ...src.resume });
+      const error = typeof launch === 'string' ? launch : await openTerminal(launch);
+      return error ? reply.code(400).send({ error }) : { ok: true };
+    });
+  }
   if (options.mobile) {
     // Pairing codes and host trust-store inspection are desktop-only.
     app.post<{ Querystring: { reuse?: string } }>('/api/mobile/pairing', async (req, reply) => {

@@ -58,6 +58,8 @@ export interface TranscriptPanelProps {
   /** Text to find (a session search hit): matching entries are marked, earlier pages load until
    *  one is found, and the latest one is scrolled to. */
   find?: string;
+  /** This PC's page (not the phone): the transcript id [터미널에서 열기] resumes. */
+  terminalId?: string;
 }
 
 /**
@@ -76,6 +78,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   onClose,
   onLoadEarlier,
   find: findInit,
+  terminalId,
 }: TranscriptPanelProps) {
   useLang();
   const scroller = useRef<HTMLDivElement>(null);
@@ -280,7 +283,12 @@ export const TranscriptPanel = memo(function TranscriptPanel({
         </button>
       </div>
       {showResume && info?.session && (
-        <ResumeDetails provider={info.provider} session={info.session} cwd={info.cwd} />
+        <ResumeDetails
+          provider={info.provider}
+          session={info.session}
+          cwd={info.cwd}
+          terminalId={terminalId}
+        />
       )}
       {find && (
         <div

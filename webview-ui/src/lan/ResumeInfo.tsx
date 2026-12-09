@@ -4,7 +4,38 @@ import { useState } from 'react';
 
 import { OFFICE_COPIED_MS } from '../constants.js';
 import { t } from '../i18n.js';
+import { post } from '../mobile/api.js';
 import { copyText, resumeCommand } from './resume.js';
+
+/** [터미널에서 열기]: the PC opens WSL bash / PowerShell / Terminal.app already resuming it. */
+function OpenTerminal({ id }: { id: string }) {
+  const [done, setDone] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      data-open-terminal
+      disabled={busy}
+      title={t('resume.openTip')}
+      onClick={() => {
+        setBusy(true);
+        void post('terminal', { id })
+          .then(
+            (r) => r.ok,
+            () => false,
+          )
+          .then((ok) => {
+            setBusy(false);
+            setDone(ok);
+            setTimeout(() => setDone(null), OFFICE_COPIED_MS);
+          });
+      }}
+      className="self-start text-xs bg-btn-bg border-2 border-border rounded-none px-6 py-1 cursor-pointer hover:bg-btn-hover"
+    >
+      {done === null ? t('resume.open') : done ? t('resume.opened') : t('resume.openFailed')}
+    </button>
+  );
+}
 
 /** [복사] that says 복사됨 / 복사 실패 for a moment. `icon` = a compact ⧉ for a list row. */
 export function CopyButton({
@@ -64,10 +95,12 @@ export function ResumeDetails({
   provider,
   session,
   cwd,
+  terminalId,
 }: {
   provider: string;
   session: string;
   cwd?: string;
+  terminalId?: string;
 }) {
   return (
     <div
@@ -78,6 +111,7 @@ export function ResumeDetails({
       {cwd && <Row label={t('resume.cwd')} value={cwd} mono />}
       <Row label={t('resume.cmd')} value={resumeCommand(provider, session, cwd)} mono />
       <span className="text-text-muted">{t('resume.note')}</span>
+      {terminalId && <OpenTerminal id={terminalId} />}
     </div>
   );
 }

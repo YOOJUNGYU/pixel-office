@@ -326,6 +326,11 @@ const ko = {
   'resume.failed': '복사 실패',
   'resume.note': '터미널에 붙여 넣으면 이 세션으로 다시 들어갑니다',
   'resume.copyCmd': 'resume 명령 복사 — {cmd}',
+  'resume.open': '터미널에서 열기',
+  'resume.openTip':
+    '이 PC에서 터미널 창을 열고 바로 resume 합니다 (WSL 세션 → WSL bash, Windows 세션 → PowerShell, Mac → 터미널)',
+  'resume.opened': '열었습니다',
+  'resume.openFailed': '열기 실패',
   'transcript.dialog': '세션 상세',
   'sessions.live.working': '진행 중',
   'sessions.live.waiting': '응답 대기',
@@ -910,7 +915,7 @@ const ko = {
     '왼쪽 위 📊 버튼을 누르면 사용량 패널이 열려요. 오른쪽·아래 끝과 모서리를 끌어 크기를 바꿀 수 있어요.\n"지금"에는 오늘 쓴 토큰과 일하는 에이전트별 토큰·모델·분당 사용량이 나와요.\n아래 기록은 7일/30일/전체: 날짜별 막대, 캐시 읽기, 프로젝트·모델 비중, 많이 쓴 세션 10개. 이 PC에서만 보여요.',
   'manual.sessionFinder.title': '세션 찾기',
   'manual.sessionFinder.body':
-    '사용량 패널의 세션 탭에 지난 세션이 최신순으로 나와요. 실제로 일한 시간, 도구 횟수, 고친 횟수도 함께.\n제목과 폴더로 찾고, [대화 내용까지]를 켜면 프롬프트와 답변에서 찾아요.\n결과를 누르면 대화 창이 그 자리에서 열리고 ↑/↓로 일치한 곳을 오갑니다.\n행에 마우스를 올리면 ⧉ 단추가 나와요. 누르면 `cd <시작 폴더> && claude --resume <세션 ID>`가 복사됩니다. 대화 창 헤더의 [ID]는 세션 ID·시작 폴더·명령을 보여 주고 각각 복사합니다.',
+    '사용량 패널의 세션 탭에 지난 세션이 최신순으로 나와요. 실제로 일한 시간, 도구 횟수, 고친 횟수도 함께.\n제목과 폴더로 찾고, [대화 내용까지]를 켜면 프롬프트와 답변에서 찾아요.\n결과를 누르면 대화 창이 그 자리에서 열리고 ↑/↓로 일치한 곳을 오갑니다.\n행에 마우스를 올리면 ⧉ 단추가 나와요. 누르면 `cd <시작 폴더> && claude --resume <세션 ID>`가 복사됩니다. 대화 창 헤더의 [ID]는 세션 ID·시작 폴더·명령을 보여 주고 각각 복사합니다. [터미널에서 열기]는 이 PC에 터미널 창을 열어 바로 resume 합니다.',
   'manual.codexLimits.title': 'Codex 한도',
   'manual.codexLimits.body':
     'Codex를 쓰면 사용량 패널에 5시간·주간 한도를 몇 % 썼는지 나와요.\n남은 시간에 비해 빨리 쓰는지(⇡) 여유 있는지(⇣), 이 속도면 언제 한도에 닿는지도 알려 줘요.\nClaude는 기록에 한도를 남기지 않아 보여 줄 수 없어요.',
@@ -1356,6 +1361,11 @@ const en: Record<Key, string> = {
   'resume.failed': 'Copy failed',
   'resume.note': 'Paste it into a terminal to reenter this session',
   'resume.copyCmd': 'Copy the resume command — {cmd}',
+  'resume.open': 'Open in terminal',
+  'resume.openTip':
+    'Opens a terminal window on this PC already resuming it (WSL session → WSL bash, Windows session → PowerShell, Mac → Terminal)',
+  'resume.opened': 'Opened',
+  'resume.openFailed': 'Could not open',
   'transcript.dialog': 'Session details',
   'sessions.live.working': 'Working',
   'sessions.live.waiting': 'Needs you',
@@ -1939,7 +1949,7 @@ const en: Record<Key, string> = {
     "The 📊 button top left opens the usage panel; drag its right or bottom edge or its corner to resize it.\nNow: today's tokens and each working agent's tokens, model and rate per minute.\nHistory over 7 days / 30 days / all: daily bars, cache reads, projects and models, the top 10 sessions. Only this PC sees it.",
   'manual.sessionFinder.title': 'Finding sessions',
   'manual.sessionFinder.body':
-    "The usage panel's Sessions tab lists past sessions newest first, with active time, tool calls and edits.\nSearch titles and folders, or turn on Conversations too to search prompts and replies.\nA hit opens the session window right there; ↑/↓ moves between matches.\nHover a row for the ⧉ button: it copies `cd <start folder> && claude --resume <session id>`. [ID] in the session window's header shows the session id, start folder and command, each with Copy.",
+    "The usage panel's Sessions tab lists past sessions newest first, with active time, tool calls and edits.\nSearch titles and folders, or turn on Conversations too to search prompts and replies.\nA hit opens the session window right there; ↑/↓ moves between matches.\nHover a row for the ⧉ button: it copies `cd <start folder> && claude --resume <session id>`. [ID] in the session window's header shows the session id, start folder and command, each with Copy; Open in terminal opens a terminal window on this PC already resuming it.",
   'manual.codexLimits.title': 'Codex limits',
   'manual.codexLimits.body':
     'With Codex, the usage panel shows how much of the 5-hour and weekly limits you used,\nwhether you are ahead (⇡) or behind (⇣) an even pace, and when you would hit the limit at this rate.\nClaude writes no limits to its logs, so none are shown for it.',
@@ -2079,6 +2089,11 @@ function initialLang(): Lang {
 
 let lang: Lang = initialLang();
 const listeners = new Set<() => void>();
+// The page's language = the UI's, so the browser never offers to translate it.
+const markLang = () => {
+  if (typeof document !== 'undefined') document.documentElement.lang = lang;
+};
+markLang();
 
 export function getLang(): Lang {
   return lang;
@@ -2091,6 +2106,7 @@ export function setLang(next: Lang): void {
   } catch {
     /* not persisted; still applies for this page */
   }
+  markLang();
   for (const l of listeners) l();
 }
 

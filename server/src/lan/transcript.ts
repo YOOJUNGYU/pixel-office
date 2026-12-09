@@ -316,7 +316,7 @@ export class TranscriptService {
   private readonly opening = new Map<object, object>();
 
   constructor(
-    private readonly source: { transcriptOf(id: string): TranscriptSource | undefined },
+    readonly source: { transcriptOf(id: string): TranscriptSource | undefined },
     private readonly pollMs = TRANSCRIPT_POLL_MS,
   ) {}
 

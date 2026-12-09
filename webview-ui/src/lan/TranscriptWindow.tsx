@@ -65,6 +65,7 @@ export function TranscriptWindow({
           onClose={onBack ?? (() => window.close())}
           onLoadEarlier={() => loadEarlier(id)}
           find={find}
+          terminalId={onBack ? undefined : id}
         />
       </div>
       {footer}

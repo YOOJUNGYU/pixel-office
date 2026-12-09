@@ -292,7 +292,7 @@ export interface AgentView {
   /** Lines added / removed by this session's edits so far (counts only). */
   diff?: AgentDiff;
   /** LOCAL ONLY (never on the brief/peer path): CPU % (100 = every core of the machine, over the last check;
-   *  absent on the first one) and resident bytes of a Claude main session's process tree. */
+   *  absent on the first one) and resident bytes of a Claude or Codex main session's process tree. */
   proc?: { cpu?: number; mem: number };
   /** Context window use (LAN peers since 1.0.65; the relay never carries views). */
   ctx?: { used: number; window: number };
