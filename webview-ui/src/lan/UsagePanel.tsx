@@ -414,7 +414,7 @@ function GroupRow({ mains, onToggle }: { mains: OfficeAgent[]; onToggle: () => v
         {a.title}
       </span>
       <span className="shrink-0 text-2xs text-text-muted">
-        {t('usage.sessionsN', { n: mains.length })}
+        {t('usage.sessionsN', { n: String(mains.length) })}
       </span>
       <span className="ml-auto shrink-0 flex items-center gap-8">
         {family && (

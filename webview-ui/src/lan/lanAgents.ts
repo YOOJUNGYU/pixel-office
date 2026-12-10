@@ -45,7 +45,7 @@ export interface AvatarRef {
 }
 
 /** The provider badge before an agent's activity line (i18n-neutral). */
-export const providerName = (a: OfficeAgent): string =>
+export const providerName = (a: Pick<OfficeAgent, 'provider'>): string =>
   a.provider === 'claude' ? 'Claude' : 'Codex';
 
 /**
