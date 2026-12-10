@@ -617,6 +617,9 @@ export const CHARACTER_SKIN_COLORS: ReadonlySet<string> = new Set([
   '#8C583F',
 ]);
 /** Provider badge before the activity line: background (text = LAN_PROVIDER_BADGE_FG). */
+/** Two-letter provider badges (usage panel): one width for both. */
+export const LAN_PROVIDER_ABBR = { claude: 'CL', codex: 'CX' } as const;
+
 export const LAN_PROVIDER_COLORS: Record<Provider, string> = {
   claude: '#D97757',
   codex: '#10A37F',

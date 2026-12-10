@@ -13,6 +13,8 @@ import type {
   UsageRange,
 } from '../../../core/src/messages.js';
 import {
+  LAN_KIND_BADGES,
+  LAN_PROVIDER_ABBR,
   LAN_PROVIDER_BADGE_FG,
   LAN_PROVIDER_COLORS,
   LIMIT_PACE_WARN_PTS,
@@ -28,7 +30,8 @@ import {
 } from '../constants.js';
 import { t, useLang } from '../i18n.js';
 import { transport } from '../transport/index.js';
-import { providerName, tagBadge } from './lanAgents.js';
+import { badgeColors } from './badgeColors.js';
+import { nowGroups, providerName } from './lanAgents.js';
 import { Loading } from './Loading.js';
 import { PanelGrips } from './PanelGrips.js';
 import { SessionFinder, SessionRow } from './SessionFinder.js';
@@ -250,15 +253,32 @@ function NowPanel({
   scanning: boolean;
   footer?: ReactNode;
 }) {
-  const mains = agents.filter((a) => a.kind === 'main');
-  const mainKeys = new Set(mains.map((a) => a.key));
-  const rows: Array<{ a: OfficeAgent; parent?: OfficeAgent }> = [];
-  for (const m of mains) {
-    rows.push({ a: m });
-    for (const c of agents) if (c.parentKey === m.key) rows.push({ a: c, parent: m });
-  }
-  for (const c of agents)
-    if (c.kind !== 'main' && !(c.parentKey && mainKeys.has(c.parentKey))) rows.push({ a: c });
+  // Mains sharing a title (resumed/forked sessions) fold into one row; each main keeps its
+  // subagents/shells under it; children whose main is gone stand alone.
+  const mainKeys = new Set(agents.filter((a) => a.kind === 'main').map((a) => a.key));
+  const groups = nowGroups(agents);
+  const lone = agents.filter(
+    (c) => c.kind !== 'main' && !(c.parentKey && mainKeys.has(c.parentKey)),
+  );
+  const kidsOf = (m: OfficeAgent) => agents.filter((c) => c.parentKey === m.key);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (key: string) =>
+    setFolded((f) => {
+      const n = new Set(f);
+      if (!n.delete(key)) n.add(key);
+      return n;
+    });
+  const main = (m: OfficeAgent, bare?: boolean) => (
+    <Fold
+      key={m.key}
+      open={!folded.has(m.key)}
+      onToggle={() => toggle(m.key)}
+      head={(open, kids) => <NowRow a={m} bare={bare} kids={open ? 0 : kids} />}
+      kids={kidsOf(m).map((c) => (
+        <NowRow key={c.key} a={c} child />
+      ))}
+    />
+  );
   return (
     <section className="pixel-panel px-10 py-8" style={{ borderColor: 'var(--usage-now-border)' }}>
       <h2 className="flex items-baseline gap-8 m-0 mb-6 text-sm font-bold">
@@ -268,12 +288,149 @@ function NowPanel({
         </span>
         {scanning && <Loading text={t('usage.scanning')} className="ml-auto font-normal" />}
       </h2>
-      {rows.length === 0 && <div className="text-xs text-text-muted">{t('usage.noAgents')}</div>}
-      {rows.map(({ a, parent }) => (
-        <NowRow key={a.key} a={a} parent={parent} />
+      {groups.length + lone.length === 0 && (
+        <div className="text-xs text-text-muted">{t('usage.noAgents')}</div>
+      )}
+      {groups.map((g) =>
+        g.length === 1 ? (
+          main(g[0])
+        ) : (
+          <Fold
+            key={`g:${g[0].key}`}
+            open={!folded.has(`g:${g[0].key}`)}
+            onToggle={() => toggle(`g:${g[0].key}`)}
+            head={() => <GroupRow mains={g} onToggle={() => toggle(`g:${g[0].key}`)} />}
+            kids={g.map((m) => main(m, true))}
+          />
+        ),
+      )}
+      {lone.map((c) => (
+        <Fold key={c.key} open onToggle={() => {}} head={() => <NowRow a={c} />} kids={[]} />
       ))}
       {footer}
     </section>
+  );
+}
+
+/** A row with a chevron (only when it has children) and its children inside a line. */
+function Fold({
+  open,
+  onToggle,
+  head,
+  kids,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  head: (open: boolean, kids: number) => ReactNode;
+  kids: ReactNode[];
+}) {
+  return (
+    <div data-now-group={kids.length || undefined}>
+      <div className="flex items-center">
+        {kids.length > 0 ? (
+          <button
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-label={t(open ? 'usage.fold' : 'usage.unfold')}
+            data-now-toggle
+            className="shrink-0 w-16 h-16 p-0 flex items-center justify-center bg-transparent border-0 text-text-muted hover:text-text cursor-pointer text-2xs"
+          >
+            {open ? '▼' : '▶'}
+          </button>
+        ) : (
+          <span className="shrink-0 w-16" />
+        )}
+        {head(open, kids.length)}
+      </div>
+      {open && kids.length > 0 && (
+        <div
+          data-now-kids
+          className="ml-[7px] pl-[11px] border-0 border-l-2 border-solid border-border"
+        >
+          {kids}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Claude / Codex as a two-letter badge of one width; the full name on hover. */
+function ProviderBadge({ a }: { a: Pick<OfficeAgent, 'provider'> }) {
+  return (
+    <span
+      title={providerName(a)}
+      className="shrink-0 w-[22px] text-center text-2xs font-bold leading-normal"
+      style={{ background: LAN_PROVIDER_COLORS[a.provider], color: LAN_PROVIDER_BADGE_FG }}
+    >
+      {LAN_PROVIDER_ABBR[a.provider]}
+    </span>
+  );
+}
+
+/** MAIN / SUB as one letter (M / S) in the office's name-tag colours; the word on hover. */
+function KindBadge({ a }: { a: Pick<OfficeAgent, 'kind'> }) {
+  const text = LAN_KIND_BADGES[a.kind].text;
+  return (
+    <span
+      title={text}
+      className="shrink-0 w-[14px] text-center text-2xs font-bold leading-normal"
+      style={badgeColors(a.kind)}
+    >
+      {text[0]}
+    </span>
+  );
+}
+
+const STATE_RANK = { error: 3, waiting: 2, working: 1, done: 0 } as const;
+
+/** Several mains with one title: the most urgent state, summed tokens and burn rate. */
+function GroupRow({ mains, onToggle }: { mains: OfficeAgent[]; onToggle: () => void }) {
+  const a = mains[0];
+  const state = mains.map(nowState).reduce((x, y) => (STATE_RANK[y] > STATE_RANK[x] ? y : x));
+  const tokens = mains.reduce((n, m) => n + (m.usage?.tokens ?? 0), 0);
+  const rate = mains.reduce((n, m) => n + (m.usage?.rate ?? 0), 0);
+  const models = new Set(mains.map((m) => m.usage?.model).filter(Boolean));
+  const model = models.size === 1 ? [...models][0] : undefined;
+  const family = modelFamily(model);
+  const h = heatOf(tokens, rate);
+  const heat = Math.max(h.burn, h.size);
+  return (
+    <button
+      onClick={onToggle}
+      data-now-title-group={mains.length}
+      className="flex items-center gap-6 flex-1 w-full min-w-0 py-2 text-left text-sm bg-transparent border-0 cursor-pointer hover:bg-btn-hover"
+    >
+      <ProviderBadge a={a} />
+      <KindBadge a={a} />
+      {state !== 'working' && (
+        <span data-now-state={state} className={`now-chip now-chip-${state}`}>
+          {NOW_MARK[state]} {t(`usage.state.${state}`)}
+        </span>
+      )}
+      <span
+        className={`truncate ${state === 'done' ? 'text-text-muted' : `now-${state}`}`}
+        title={a.title}
+      >
+        {a.title}
+      </span>
+      <span className="shrink-0 text-2xs text-text-muted">
+        {t('usage.sessionsN', { n: mains.length })}
+      </span>
+      <span className="ml-auto shrink-0 flex items-center gap-8">
+        {family && (
+          <span className="text-xs font-bold" style={{ color: USAGE_MODEL_COLORS[family] }}>
+            {modelLabel(model)}
+          </span>
+        )}
+        <span className="font-mono">{tokensText(tokens)}</span>
+        <span
+          data-heat={heat}
+          className={`w-[72px] text-right font-mono heat-${heat}${heat >= 2 && state !== 'done' ? ' heat-flame' : ''}`}
+        >
+          {t('usage.rate', { n: tokensText(rate) })}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -401,10 +558,20 @@ const nowState = (a: OfficeAgent): 'error' | 'waiting' | 'working' | 'done' =>
         ? 'working'
         : 'done';
 
-function NowRow({ a, parent }: { a: OfficeAgent; parent?: OfficeAgent }) {
+function NowRow({
+  a,
+  child,
+  bare,
+  kids = 0,
+}: {
+  a: OfficeAgent;
+  child?: boolean;
+  /** Inside a same-title group: the title is the group's, the row shows its state instead. */
+  bare?: boolean;
+  kids?: number;
+}) {
   const u = a.usage;
   const family = modelFamily(u?.model);
-  const num = (parent ?? a).num;
   const state = nowState(a);
   // One colour for how hot the session runs: fast burn or a big total, whichever is higher
   // (the character's flame and size tiers); 2+ flickers like a flame while it is not done.
@@ -413,23 +580,14 @@ function NowRow({ a, parent }: { a: OfficeAgent; parent?: OfficeAgent }) {
   return (
     <button
       onClick={() => openPopout(a.id)}
-      className="flex items-center gap-6 w-full min-w-0 py-2 text-left text-sm bg-transparent border-0 cursor-pointer hover:bg-btn-hover"
-      style={{ paddingLeft: parent ? 20 : 0 }}
+      className="flex items-center gap-6 flex-1 w-full min-w-0 py-2 text-left text-sm bg-transparent border-0 cursor-pointer hover:bg-btn-hover"
     >
-      {parent ? (
-        <span className="shrink-0 font-bold">
-          └ {tagBadge(a)} #{num}
+      {!bare && !child && <ProviderBadge a={a} />}
+      <KindBadge a={a} />
+      {kids > 0 && (
+        <span data-now-kids-count className="shrink-0 text-2xs text-text-muted">
+          +{kids}
         </span>
-      ) : (
-        <>
-          <span
-            className="shrink-0 px-2 text-2xs font-bold leading-normal"
-            style={{ background: LAN_PROVIDER_COLORS[a.provider], color: LAN_PROVIDER_BADGE_FG }}
-          >
-            {providerName(a)}
-          </span>
-          <span className="shrink-0 font-bold">#{num}</span>
-        </>
       )}
       {state !== 'working' && (
         <span key={state} data-now-state={state} className={`now-chip now-chip-${state}`}>
@@ -441,7 +599,7 @@ function NowRow({ a, parent }: { a: OfficeAgent; parent?: OfficeAgent }) {
         className={`truncate ${state === 'done' ? 'text-text-muted' : `now-${state}`}`}
         title={a.title}
       >
-        {a.title ?? ''}
+        {bare ? (state === 'working' ? t('usage.state.working') : '') : (a.title ?? '')}
       </span>
       <span className="ml-auto shrink-0 flex items-center gap-8">
         {family && (

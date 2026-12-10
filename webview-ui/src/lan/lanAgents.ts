@@ -71,6 +71,19 @@ export const activityText = (a: OfficeAgent): string =>
   a.hidden ? t('act.hidden') : a.act === 'run' && a.target ? a.target : actText(a.act, a.target); // quiet: no target, so the target-free phrase
 
 /** The badge at the front of a tag (i18n-neutral): MAIN / SUB / SHELL. */
+/** My mains grouped by provider + title (an untitled main stands alone), first-seen order. */
+export function nowGroups(agents: readonly OfficeAgent[]): OfficeAgent[][] {
+  const by = new Map<string, OfficeAgent[]>();
+  for (const a of agents) {
+    if (a.kind !== 'main') continue;
+    const k = a.title ? `${a.provider}\0${a.title}` : `\0${a.key}`;
+    const g = by.get(k);
+    if (g) g.push(a);
+    else by.set(k, [a]);
+  }
+  return [...by.values()];
+}
+
 export const tagBadge = (a: OfficeAgent): string => LAN_KIND_BADGES[a.kind].text;
 
 /** A character's look: the palette human, or a pet (`pet` set). */
