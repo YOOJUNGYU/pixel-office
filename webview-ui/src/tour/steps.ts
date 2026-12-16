@@ -34,8 +34,6 @@ export interface Scene {
   walk?: Room;
   /** People panel expanded even if the viewer collapsed it. */
   people?: boolean;
-  /** The first room plate's tooltip shown without a hover. */
-  legend?: boolean;
   /** The 📊 usage panel open. */
   usage?: boolean;
   /** The 🚪 rooms panel open. */
@@ -70,7 +68,6 @@ export type StepId =
   | 'roomLibrary'
   | 'roomServer'
   | 'roomLounge'
-  | 'roomLegend'
   | 'tag'
   | 'bubble'
   | 'family'
@@ -83,17 +80,9 @@ export type StepId =
   | 'usage'
   | 'phone'
   | 'settingsButton'
-  | 'language'
   | 'profile'
   | 'offices'
-  | 'system'
   | 'layoutButton'
-  | 'floor'
-  | 'walls'
-  | 'furniture'
-  | 'background'
-  | 'editorMore'
-  | 'save'
   | 'install'
   | 'manual'
   | 'done';
@@ -104,11 +93,6 @@ export const STEPS: Step[] = [
   { id: 'roomLibrary', targets: [{ room: 'library' }], scene: { walk: 'library' } },
   { id: 'roomServer', targets: [{ room: 'server' }], scene: { walk: 'server' } },
   { id: 'roomLounge', targets: [{ room: 'lounge' }], scene: { walk: 'lounge' } },
-  {
-    id: 'roomLegend',
-    targets: [{ dom: 'room-plate' }],
-    scene: { legend: true },
-  },
   { id: 'tag', targets: [{ agent: 'tag' }] },
   {
     id: 'bubble',
@@ -141,10 +125,16 @@ export const STEPS: Step[] = [
   },
   // Pairing a phone (📊 panel → 휴대폰 연결): a centred explanation.
   { id: 'phone', targets: [], requires: ['chat'] },
-  { id: 'settingsButton', targets: [{ dom: 'settings-button' }] },
   {
-    id: 'language',
-    targets: [{ dom: 'settings-language' }, { dom: 'settings-theme' }, { dom: 'theme-toggle' }],
+    id: 'settingsButton',
+    targets: [
+      { dom: 'settings-button' },
+      { dom: 'settings-language' },
+      { dom: 'settings-theme' },
+      { dom: 'settings-autostart' },
+      { dom: 'settings-notify' },
+      { dom: 'settings-update' },
+    ],
     scene: { settings: true },
   },
   {
@@ -160,49 +150,9 @@ export const STEPS: Step[] = [
     requires: ['offices'],
   },
   {
-    id: 'system',
-    targets: [
-      { dom: 'settings-autostart' },
-      { dom: 'settings-notify' },
-      { dom: 'settings-update' },
-    ],
-    scene: { settings: true },
-  },
-  { id: 'layoutButton', targets: [{ dom: 'layout-button' }], requires: ['edit'] },
-  {
-    id: 'floor',
-    targets: [{ dom: 'editor-toolbar' }],
-    scene: { editor: EditTool.TILE_PAINT },
-    requires: ['edit'],
-  },
-  {
-    id: 'walls',
-    targets: [{ dom: 'editor-toolbar' }],
-    scene: { editor: EditTool.WALL_PAINT },
-    requires: ['edit'],
-  },
-  {
-    id: 'furniture',
-    targets: [{ dom: 'editor-toolbar' }],
+    id: 'layoutButton',
+    targets: [{ dom: 'layout-button' }, { dom: 'editor-toolbar' }, { dom: 'edit-actions' }],
     scene: { editor: EditTool.FURNITURE_PLACE },
-    requires: ['edit'],
-  },
-  {
-    id: 'background',
-    targets: [{ dom: 'editor-toolbar' }],
-    scene: { editor: EditTool.BACKGROUND },
-    requires: ['edit'],
-  },
-  {
-    id: 'editorMore',
-    targets: [{ dom: 'editor-erase' }, { dom: 'edit-actions' }],
-    scene: { editor: EditTool.SELECT },
-    requires: ['edit'],
-  },
-  {
-    id: 'save',
-    targets: [{ dom: 'edit-actions' }],
-    scene: { editor: EditTool.SELECT },
     requires: ['edit'],
   },
   // Falls back to a centred explanation when the install popup is not shown.
@@ -228,8 +178,6 @@ export const stepById = (id: StepId): Step => BY_ID.get(id)!;
 export interface BodyContext {
   /** Demo characters were added. */
   demo: boolean;
-  /** Start at login is offered (Windows/Mac install). */
-  autostart: boolean;
   /** Phone/tablet: pinch instead of the +/− buttons. */
   touch: boolean;
 }
@@ -240,6 +188,5 @@ export function bodyKey(id: StepId, ctx: BodyContext): Key {
     return `tour.${id}.bodyDemo`;
   }
   if (id === 'map' && ctx.touch) return 'tour.map.bodyTouch';
-  if (id === 'system' && !ctx.autostart) return 'tour.system.bodyNoAutostart';
   return `tour.${id}.body`;
 }

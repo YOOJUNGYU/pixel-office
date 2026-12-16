@@ -192,17 +192,15 @@ const ko = {
   'system.free': '여유 {n}',
   'system.noPrograms': '프로그램별 사용량을 읽을 수 없습니다',
   'viewMode.toOffice': '오피스 보기',
-  'modeChoice.title': '어떻게 쓰시겠어요?',
-  'modeChoice.sub':
-    '나중에 언제든 바꿀 수 있습니다 — 오피스 위쪽 탭 왼쪽 버튼 / 사용량 화면의 [오피스 보기]',
+  'modeChoice.title': '어떤 화면으로 쓸까요?',
+  'modeChoice.sub': '나중에 화면 위쪽 버튼으로 바꿀 수 있어요.',
   'modeChoice.office.title': '🏢 오피스 보기',
   'modeChoice.office.alt': '오피스 화면 예시: 방마다 에이전트 캐릭터가 일하는 픽셀 사무실',
   'modeChoice.office.body':
-    '에이전트가 픽셀 사무실의 캐릭터로 일합니다.\n같은 망(LAN)의 동료와 공개·팀 오피스를 함께 쓰고, 내 이름과 캐릭터가 그들에게 보입니다.',
+    '에이전트가 사무실 캐릭터로 나와요.\n같은 망 사람들과 함께 쓸 수 있고, 그때는 내 이름과 캐릭터가 보여요.',
   'modeChoice.usage.title': '📊 사용량만 보기',
   'modeChoice.usage.alt': '사용량 화면 예시: 토큰 사용량 차트와 실행 중인 세션 목록',
-  'modeChoice.usage.body':
-    '토큰 사용량·세션·PC 부하만 한 화면에 봅니다.\n다른 PC 와 아무것도 주고받지 않습니다 (LAN·인터넷 연결 없음).',
+  'modeChoice.usage.body': '토큰 사용량, 세션, PC 상태만 보여요.\n다른 PC와는 연결하지 않아요.',
   'usage.state.waiting': '응답 대기',
   'usage.state.error': '오류',
   'usage.state.done': '완료',
@@ -439,8 +437,6 @@ const ko = {
   'legend.server': '명령 실행 — 빌드·테스트·설치·서버 (Bash, Codex 셸), 백그라운드 셸',
   'legend.lounge':
     '입력·승인 대기, 작업 끝남 — 그 PC의 캐릭터로 합쳐짐 (머리 위 빨간 ! = 확인 필요)',
-  'tour.roomLegend.title': '방 안내',
-  'tour.roomLegend.body': '방 이름표에 마우스를 올리면 어떤 일로 그 방에 오는지 보여 줍니다.',
   'app.restarting': '새 버전으로 다시 시작합니다…',
   'server.offTitle': 'Pixel Office 서버가 꺼져 있습니다',
   'server.quitTitle': 'Pixel Office 를 종료했습니다',
@@ -821,96 +817,62 @@ const ko = {
   'tour.demo.waitReason': '배포 명령을 실행해도 될까요?',
   'tour.welcome.title': 'Pixel Office에 오신 걸 환영해요',
   'tour.welcome.body':
-    'Claude Code와 Codex 에이전트가 이 사무실의 캐릭터로 나타납니다. 혼자 볼 수도 있고, 팀이나 다른 사람들과 같이 볼 수도 있어요.',
+    'Claude Code와 Codex 에이전트가 이 사무실에 캐릭터로 나와요. 어디에 뭐가 있는지 간단히 둘러볼게요.',
   'tour.welcome.bodyDemo':
-    'Claude Code와 Codex 에이전트가 이 사무실의 캐릭터로 나타납니다. 혼자 볼 수도 있고, 팀이나 다른 사람들과 같이 볼 수도 있어요.\n지금 보이는 캐릭터 몇 명은 설명용 예시라서 안내가 끝나면 사라집니다.',
+    'Claude Code와 Codex 에이전트가 이 사무실에 캐릭터로 나와요. 어디에 뭐가 있는지 간단히 둘러볼게요.\n몇 명은 예시 캐릭터라서 안내가 끝나면 사라져요.',
   'tour.roomCoding.title': '코딩실',
-  'tour.roomCoding.body':
-    '에이전트는 하는 일에 따라 방을 옮겨 다녀요. 파일을 고치는 동안에는(터미널 명령으로 고칠 때도) 코딩실 책상에 앉아 있습니다.\n방 이름표 옆 숫자는 지금 그 방에 있는 에이전트 수예요.',
+  'tour.roomCoding.body': '파일을 고치는 에이전트가 여기 앉아요.',
   'tour.roomLibrary.title': '자료실',
-  'tour.roomLibrary.body': '파일을 읽거나 코드·웹을 검색할 때는 자료실로 갑니다.',
+  'tour.roomLibrary.body': '파일을 읽거나 검색하는 에이전트가 여기 앉아요.',
   'tour.roomLibrary.bodyDemo':
-    '파일을 읽거나 코드·웹을 검색할 때는 자료실로 갑니다. 지금 한 명이 걸어가고 있죠?',
+    '파일을 읽거나 검색하는 에이전트가 여기 앉아요. 지금 한 명이 걸어가고 있어요.',
   'tour.roomServer.title': '서버실',
   'tour.roomServer.body':
-    '명령을 실행할 때는 서버실로 갑니다. 서버실은 테스트, 빌드, Git, 실행 네 구역으로 나뉘어 있어서 명령 종류에 맞는 구역에 앉아요.\n구역 이름표에 마우스를 올리면 어떤 명령이 오는지 보입니다.',
+    '명령을 실행하는 에이전트가 여기 앉아요. 테스트, 빌드, Git, 실행 구역이 따로 있어요.',
   'tour.roomLounge.title': '대기실',
-  'tour.roomLounge.body':
-    '대기실은 사람들 자리예요. 일을 마쳤거나 질문에 답을 기다리는 에이전트는 대기실로 돌아와 주인 캐릭터에 합쳐져요. 내 답이나 승인이 필요하면 머리 위에 빨간 !가 뜹니다(승인은 일하던 방에서 그대로).\n일이 3초쯤 이어져야 방을 옮기니까, 잠깐씩 바뀌는 일로 왔다 갔다 하지는 않아요.',
+  'tour.roomLounge.body': '사람들이 쉬는 방이에요. 일이 끝난 에이전트는 주인 캐릭터에게 돌아가요.',
   'tour.tag.title': '이름표',
   'tour.tag.body':
-    '이름표 맨 앞의 MAIN은 메인 에이전트, SUB와 SHELL은 서브에이전트와 셸이에요. 그 뒤에 번호와 주인 이름이 붙습니다.\n머리 위 말풍선에는 Claude(주황)인지 Codex(초록)인지와 지금 하는 일이 나와요.',
+    'MAIN은 메인 에이전트, SUB는 서브에이전트, SHELL은 셸이에요. 옆에 주인 이름이 나와요.',
   'tour.bubble.title': '말풍선',
   'tour.bubble.body':
-    '캐릭터에 마우스를 올리면 무슨 일을 왜 하고 있는지 자세히 보여 줍니다. 내 에이전트는 캐릭터나 말풍선을 누르면 대화 창이 열려요.\n머리 위 빨간 !는 내 승인이나 답을 기다린다는 뜻이에요. 다른 사람 에이전트 말풍선은 왼쪽 위 💬 버튼으로 숨길 수 있어요.',
+    '지금 하는 일이 나와요. 마우스를 올리면 더 자세히 볼 수 있어요.\n빨간 !가 뜨면 내 답이나 승인을 기다리는 중이에요.',
   'tour.family.title': '서브에이전트와 셸',
-  'tour.family.body':
-    '서브에이전트와 셸은 부모와 같은 방에 있으면 부모 옆자리에 앉아요.\n일을 넘겨받거나 결과를 보고할 때는 부모와 마주 보고 잠깐 이야기를 나눕니다.',
-  'tour.signals.title': '내 에이전트의 토큰',
-  'tour.signals.body':
-    '에이전트는 토큰을 많이 쓸수록 커지고(30만에 1.5배, 100만에 2배), 빨리 쓸수록 파란 테두리, 노란 불꽃, 빨간 불꽃이 붙어요.\n이름표 끝에는 토큰 수, 모델, 컨텍스트 %가 붙고 같은 망 사람에게도 보여요. 답을 기다리는 동안 ❄ 4:23은 프롬프트 캐시가 남은 시간이에요(나한테만 보여요).',
+  'tour.family.body': '서브에이전트와 셸은 부모 에이전트 가까이에 앉아요.',
+  'tour.signals.title': '토큰 표시',
+  'tour.signals.body': '토큰을 많이 쓴 에이전트는 몸집이 커지고, 빨리 쓰면 불꽃이 붙어요.',
   'tour.map.title': '지도 움직이기',
-  'tour.map.body':
-    '드래그로 지도를 옮기고 휠로 확대·축소해요. 왼쪽 위 + / − 버튼과, 사무실 전체를 창에 맞추는 버튼도 있어요. 버튼에 마우스를 올리면 이름이 바로 떠요.\n한번 해 보세요. 다음으로 넘어가면 원래 화면으로 돌아옵니다.',
-  'tour.map.bodyTouch':
-    '한 손가락으로 끌어서 옮기고, 두 손가락으로 벌리거나 오므려서 확대·축소해요.\n한번 해 보세요. 다음으로 넘어가면 원래 화면으로 돌아옵니다.',
+  'tour.map.body': '드래그로 옮기고 휠로 확대해요. 지금 해 봐도 돼요.',
+  'tour.map.bodyTouch': '한 손가락으로 옮기고 두 손가락으로 확대해요. 지금 해 봐도 돼요.',
   'tour.switcher.title': '오피스 전환',
   'tour.switcher.body':
-    '🏠 개인용은 나 혼자 쓰는 사무실로, 처음에는 여기서 시작해요. 🌐 공개 오피스는 같은 망에서 앱을 쓰는 사람 모두가 함께 쓰고, 다른 망 사람은 접속자 목록에만 나와요. 🔒 방(팀 오피스)은 같은 망에서 누군가 만든 방에 들어가 그 사람들끼리만 씁니다.\n마지막에 고른 오피스로 다시 열리고, 팀 오피스에 들어가면 공개 오피스에서는 빠집니다.',
+    '🏠 개인용은 혼자, 🌐 공개 오피스는 같은 망 사람 모두와 함께 써요. 방에 들어가면 그 방 탭도 생겨요.',
   'tour.people.title': '접속 중인 사람',
   'tour.people.body':
-    '지금 이 오피스에 있는 사람이 모두 나와요. 에이전트가 없는 사람, 다른 망에서 접속한 사람까지요. 같은 망끼리 묶이고 내 망이 맨 위예요.\n같은 망 사람 이름을 누르면 그 사람 에이전트 쪽으로 화면이 따라갑니다.',
+    '지금 접속한 사람들이에요. 같은 망 사람은 이름을 누르면 그 사람 쪽으로 화면이 움직여요.',
   'tour.chat.title': '내 캐릭터와 상태 메시지',
   'tour.chat.body':
-    '에이전트와 따로 사람마다 캐릭터가 하나 있어요. 방향키로 어디든 걸어 다니고, 대기실 의자에 앉을 수 있어요. 대기실 윗벽 게임기 앞 의자에 앉으면 그 게임이 바로 시작되고, 점수는 명예의 전당에 남아요(한 게임기에 한 명씩).\n아래 입력창에 상태를 쓰고 Enter를 누르면 머리 위에 상태 메시지가 걸려요. Space+Enter로 입력창에 가고, Esc로 빠져나와요.',
-  'tour.transcript.title': '세션 상세',
+    '방향키로 걸어 다녀요. 아래 입력창에 글을 쓰고 Enter를 누르면 머리 위에 떠요.\n대기실 게임기 앞에 앉으면 게임이 시작돼요.',
+  'tour.transcript.title': '대화 창',
   'tour.transcript.body':
-    '내 에이전트 캐릭터나 말풍선을 누르면 그 세션의 대화 전체가 새 창으로 열려요. 대기실에 합쳐진 에이전트는 내 캐릭터를 눌러서 고르면 됩니다.\n[내 프롬프트만]과 Alt+↑/↓로 내가 쓴 프롬프트만 골라 보고, 오른쪽 작은 지도로 원하는 곳에 바로 갈 수 있어요. 창 아래 입력창으로 프롬프트를 보내고 승인·질문에 답해요.',
+    '내 에이전트를 누르면 대화 전체가 새 창으로 열려요. 프롬프트도 거기서 보낼 수 있어요.\n대기실로 돌아간 에이전트는 내 캐릭터를 누르면 나와요.',
   'tour.usage.title': '토큰 사용량',
   'tour.usage.body':
-    '📊 버튼을 누르면 토큰 사용량이 열려요. 오늘 쓴 양과 지금 일하는 에이전트(작업 중·응답 대기·오류·완료 표시, 맨 아래 [＋ 새 세션]), Codex 한도, 날짜별·프로젝트별 기록과 가장 많이 쓴 세션이 나옵니다.\n[세션] 탭에서는 지난 세션을 제목이나 대화 내용으로 찾을 수 있어요. 이 PC에서만 보입니다.',
+    '오늘 쓴 토큰, 날짜별 그래프, 지난주·지난달 비교, 어디에 썼는지를 봐요. 지난 세션은 [세션] 탭에서 찾아요.',
   'tour.settingsButton.title': '설정',
-  'tour.settingsButton.body': '언어, 테마, 프로필, 팀 오피스 같은 설정은 다 여기 있어요.',
-  'tour.language.title': '언어 · 테마',
-  'tour.language.body':
-    '언어와 다크/라이트 테마를 고릅니다. 다른 사람 에이전트가 하는 일도 내가 고른 언어로 보여요.\n왼쪽 위 해/달 버튼으로 테마를 바로 바꿀 수도 있어요.',
+  'tour.settingsButton.body': '언어, 테마, 자동 실행, 알림을 바꿔요.',
   'tour.profile.title': '내 프로필',
-  'tour.profile.body':
-    '캐릭터(사람 6종이나 펫 Claudio, Gitcat), 색, 닉네임, 이름표 색을 정해요. [옷장에서 꾸미기]로 머리, 옷, 장신구를 하나씩 골라 꾸밀 수도 있어요.\n내 캐릭터와 내 에이전트가 이 모습으로 나오고, 이름 앞에는 PC 계정 이름이 항상 붙어요.',
+  'tour.profile.body': '캐릭터, 옷, 닉네임, 이름표 색을 골라요.',
   'tour.offices.title': '방 (팀 오피스)',
-  'tour.offices.body':
-    '제목과 접속코드(선택)를 정해 방을 만들면 같은 망 사람들의 방 목록에 떠요. 접속코드가 있으면 맞혀야 들어옵니다.\n왼쪽 위 🚪 버튼에서 만들고 들어가고, 방장은 제목·최대 인원(2~20)·코드를 바꾸고 강퇴할 수 있어요. 방장이 방 화면을 떠날 땐 방장을 넘길지 먼저 확인해요. 방 안의 내용은 암호화돼서 들어온 사람끼리만 오가요.',
-  'tour.system.title': '자동 실행 · 알림 · 업데이트',
-  'tour.system.body':
-    '로그인할 때 자동 실행과 PC 알림을 켜고 끕니다. 알림은 누가 들어오고 나갈 때, 내 에이전트가 답을 기다리거나 일을 마쳤을 때 와요.\n새 버전은 알아서 받아서 다시 시작합니다.',
-  'tour.system.bodyNoAutostart':
-    'PC 알림을 켜고 끕니다. 알림은 누가 들어오고 나갈 때, 내 에이전트가 답을 기다리거나 일을 마쳤을 때 와요.\n새 버전은 알아서 받아서 다시 시작합니다.',
+  'tour.offices.body': '같은 망 사람들끼리 쓰는 방을 만들거나 들어가요. 접속코드를 걸 수도 있어요.',
   'tour.layoutButton.title': '레이아웃 편집',
-  'tour.layoutButton.body': '사무실을 직접 꾸밀 수 있어요. 편집기를 한번 열어 볼게요.',
-  'tour.floor.title': '바닥',
-  'tour.floor.body':
-    '바닥 무늬와 색을 고른 다음 방을 클릭하면 방 전체가 한 번에 칠해져요. 서버실은 구역 하나씩 칠해집니다.\n[복사]로 이미 칠한 바닥을 집어 올 수도 있어요.',
-  'tour.walls.title': '벽',
-  'tour.walls.body': '벽 위치는 바꿀 수 없고 색만 바꿀 수 있어요.',
-  'tour.furniture.title': '가구',
-  'tour.furniture.body':
-    '목록에서 골라 놓고, 드래그로 옮기고, Alt+드래그로 복사해요. R로 돌리고, 색 버튼으로 색을 바꿉니다. 카펫도 여기 있어요.\n책상, 의자, PC, 게임기는 사무실이 돌아가는 데 필요해서 고정이에요. 옮기거나 지울 수 없고 색만 바꿀 수 있어요.',
-  'tour.background.title': '배경',
-  'tour.background.body': '사무실 바깥을 단색이나 바닥·카펫 무늬로 채울 수 있어요.',
-  'tour.editorMore.title': '지우기 · 실행 취소',
-  'tour.editorMore.body':
-    '[지우기]로 가구와 카펫을 지워요. 바닥, 벽, 고정 가구는 남습니다.\nCtrl+Z로 되돌리고 Ctrl+Y로 다시 할 수 있어요.',
-  'tour.save.title': '저장',
-  'tour.save.body':
-    '고친 내용은 [저장]을 눌러야 반영돼요. 공개·팀 오피스에서는 저장하면 같은 오피스 사람 모두에게 보입니다.\n[취소]나 Esc를 누르면 고친 걸 다 버리고, [초기화]는 처음 배치로 되돌려요.',
+  'tour.layoutButton.body':
+    '바닥, 벽 색, 가구, 배경을 바꿔요. [저장]을 눌러야 반영되고, 같은 오피스 사람에게도 똑같이 보여요.',
   'tour.install.title': '앱으로 설치',
-  'tour.install.body':
-    'Edge나 Chrome에서는 Pixel Office를 앱으로 설치할 수 있어요. 설치하면 탭이 아니라 따로 창이 열립니다.\n안내 창을 닫았다면 주소창의 설치 아이콘을 누르세요.',
-  'tour.done.title': '준비 끝!',
-  'tour.done.body':
-    '이제 에이전트를 실행하면 사무실에 나타날 거예요.\n안내는 왼쪽 위 ? 버튼(사용 설명서)에서 언제든 다시 볼 수 있어요.',
-  'tour.done.bodyDemo':
-    '이제 에이전트를 실행하면 사무실에 나타날 거예요. 예시 캐릭터들은 사라집니다.\n안내는 왼쪽 위 ? 버튼(사용 설명서)에서 언제든 다시 볼 수 있어요.',
+  'tour.install.body': 'Edge나 Chrome에서는 앱으로 설치해 따로 창으로 쓸 수 있어요.',
+  'tour.done.title': '둘러보기 끝',
+  'tour.done.body': '에이전트를 실행하면 사무실에 나타나요.',
+  'tour.done.bodyDemo': '에이전트를 실행하면 사무실에 나타나요. 예시 캐릭터는 이제 사라져요.',
   'toolbar.manual': '사용 설명서',
   'manual.title': '사용 설명서',
   'manual.search': '기능 검색 (예: 상태, 토큰, 팀)',
@@ -1046,7 +1008,7 @@ const ko = {
     '📊 패널 맨 아래 [휴대폰 연결]에서 QR과 코드로 휴대폰을 연결해요. 휴대폰에서 사용량과 세션을 보고, 세션에 프롬프트를 보내고, 세션 알림을 받습니다.\n채널(mobile-claude)로 연 세션은 도구 승인과 선택지 질문(하나 고르기·여러 개 고르기·직접 입력)도 휴대폰에서 답할 수 있어요. PC 쪽 질문 창도 열려 있어 먼저 답한 쪽이 적용됩니다.\n[지금] 상자 맨 아래 [＋ 새 세션]은 PC의 휴대폰 연결 패널 → [새 세션 허용 폴더]에 넣은 폴더와 그 하위에서만 시작해요. 기본은 비어 있어 새 세션을 시작할 수 없습니다.',
   'tour.phone.title': '휴대폰 연결',
   'tour.phone.body':
-    '📊 패널 맨 아래 [휴대폰 연결]로 휴대폰을 연결하면 자리를 비워도 세션을 보고, 프롬프트를 보내고, 도구 승인과 선택지 질문에 답할 수 있어요.\n휴대폰에서 여는 새 세션은 휴대폰 연결 패널에서 허용한 폴더 안에서만 시작합니다.',
+    '사용량 패널 맨 아래 [휴대폰 연결]을 누르면 휴대폰에서도 세션을 보고 답할 수 있어요.',
   'manual.demo.phoneQ': '어떻게 진행할까요?',
   'manual.demo.phoneA': '빠르게',
   'manual.demo.phoneB': '꼼꼼하게',
@@ -1060,8 +1022,7 @@ const ko = {
   'manual.tour.body':
     '처음 열면 화면 기능을 하나씩 짚어 주는 안내가 나와요. 예시 캐릭터로 직접 보여 줍니다.\n이 설명서 위쪽 [온보딩 시작]으로 언제든 다시 볼 수 있어요. ← → 키로 넘기고 Esc로 그만둡니다.',
   'tour.manual.title': '사용 설명서',
-  'tour.manual.body':
-    '왼쪽 위 ? 버튼을 누르면 모든 기능의 설명서가 열려요. 왼쪽에서 기능을 고르면 오른쪽에 애니메이션과 설명이 나와요.\n위쪽 검색창으로 찾고, [온보딩 시작]으로 이 안내를 다시 볼 수 있어요.',
+  'tour.manual.body': '기능별 자세한 설명은 여기 있어요. 이 안내도 여기서 다시 볼 수 있어요.',
   'manual.demo.bg': '배경',
   'manual.demo.chat': '🍜 점심 먹는 중',
   'manual.demo.chatHint': 'Space+Enter로 상태 메시지',
@@ -1292,18 +1253,17 @@ const en: Record<Key, string> = {
   'system.free': '{n} free',
   'system.noPrograms': 'Cannot read usage per program',
   'viewMode.toOffice': 'Show office',
-  'modeChoice.title': 'How do you want to use it?',
-  'modeChoice.sub':
-    'You can switch any time — the button left of the office tabs / [Show office] on the usage page',
+  'modeChoice.title': 'Which view do you want?',
+  'modeChoice.sub': 'You can switch later with the button at the top.',
   'modeChoice.office.title': '🏢 Office',
   'modeChoice.office.alt':
     'Office example: a pixel office where agent characters work in each room',
   'modeChoice.office.body':
-    'Your agents work as characters in a pixel office.\nShare the public and team offices with colleagues on your network; they see your name and character.',
+    'Your agents show up as characters in an office.\nYou can share it with people on your network; they then see your name and character.',
   'modeChoice.usage.title': '📊 Usage only',
   'modeChoice.usage.alt': 'Usage example: token usage charts and the running sessions',
   'modeChoice.usage.body':
-    'Token usage, sessions and PC load on one screen.\nNothing is exchanged with other PCs (no LAN, no internet connection).',
+    'Only token usage, sessions and PC load.\nIt does not connect to other PCs.',
   'usage.state.waiting': 'Waiting',
   'usage.state.error': 'Error',
   'usage.state.done': 'Done',
@@ -1541,8 +1501,6 @@ const en: Record<Key, string> = {
   'legend.server': 'Running commands — build, test, install, servers; background shells',
   'legend.lounge':
     "Waiting for input/approval or done — merged into the PC's character (red ! = needs you)",
-  'tour.roomLegend.title': 'Rooms',
-  'tour.roomLegend.body': 'Hover a room plate to see which activity sends an agent there.',
   'app.restarting': 'Restarting into the new version…',
   'server.offTitle': 'The Pixel Office server is off',
   'server.quitTitle': 'Pixel Office was quit',
@@ -1921,98 +1879,64 @@ const en: Record<Key, string> = {
   'tour.demo.waitReason': 'OK to run the deploy command?',
   'tour.welcome.title': 'Welcome to Pixel Office',
   'tour.welcome.body':
-    'Every Claude Code and Codex session on your PC shows up here as a character. You can keep the office to yourself, share it with your team, or join everyone in the public office.',
+    'Your Claude Code and Codex agents show up here as characters. Here is a quick look around.',
   'tour.welcome.bodyDemo':
-    'Every Claude Code and Codex session on your PC shows up here as a character. You can keep the office to yourself, share it with your team, or join everyone in the public office.\nA few of the characters you see are just for this tour. They leave when it ends.',
+    'Your Claude Code and Codex agents show up here as characters. Here is a quick look around.\nSome of these characters are examples and leave when the tour ends.',
   'tour.roomCoding.title': 'Coding room',
-  'tour.roomCoding.body':
-    "Agents go to the room that matches what they are doing. Editing files (shell commands that write files too) means a desk in the coding room.\nThe plate in each room's corner counts the agents inside.",
+  'tour.roomCoding.body': 'Agents editing files sit here.',
   'tour.roomLibrary.title': 'Library',
-  'tour.roomLibrary.body':
-    'Reading files, searching code or looking things up on the web happens in the library.',
+  'tour.roomLibrary.body': 'Agents reading files or searching sit here.',
   'tour.roomLibrary.bodyDemo':
-    'Reading files, searching code or looking things up on the web happens in the library. See that one walking over?',
+    'Agents reading files or searching sit here. One is walking over now.',
   'tour.roomServer.title': 'Server room',
-  'tour.roomServer.body':
-    'Commands run in the server room. It has four zones, Test, Build, Git and Run, and an agent sits in the one that fits its command.\nHover a zone plate to see what goes where.',
+  'tour.roomServer.body': 'Agents running commands sit here, in the Test, Build, Git or Run zone.',
   'tour.roomLounge.title': 'Lounge',
-  'tour.roomLounge.body':
-    "The lounge belongs to people. When an agent is done or waiting for your answer to a question, it walks back here and merges into its owner's character. A red ! means an agent needs you (an approval prompt waits where the agent works).\nAgents only move once a new activity lasts about 3 seconds, so quick tasks don't make them bounce around.",
+  'tour.roomLounge.body': 'This room is for people. An agent that is done goes back to its owner.',
   'tour.tag.title': 'Name tags',
   'tour.tag.body':
-    "The tag says what the character is: MAIN for a main agent, SUB or SHELL for its helpers, then its number and the owner's name.\nThe bubble above shows Claude (orange) or Codex (green) and what it's doing right now.",
-  'tour.bubble.title': 'Hover bubble',
+    "MAIN is a main agent, SUB a subagent, SHELL a shell. The owner's name is next to it.",
+  'tour.bubble.title': 'Speech bubbles',
   'tour.bubble.body':
-    "Hover a character to see where it is, what it is doing and why. Click one of your agents, or its bubble, to open its session.\nA red ! means it is waiting for you to approve something or answer a question. The 💬 button at the top left hides other people's agent bubbles.",
+    'What the agent is doing now. Hover for more.\nA red ! means it is waiting for your answer or approval.',
   'tour.family.title': 'Subagents and shells',
-  'tour.family.body':
-    'When an agent starts a subagent or a shell, the helper sits as close to it as it can. If it works in a different room, it goes there on its own.\nWhen they hand work over or report back, they stand face to face and chat for a moment.',
-  'tour.signals.title': "Your agents' tokens",
+  'tour.family.body': 'Subagents and shells sit close to the agent that started them.',
+  'tour.signals.title': 'Token signs',
   'tour.signals.body':
-    'Agents get bigger as a session uses more tokens (1.5× at 300k, 2× at 1M). Burn fast and they light up: a blue outline at 15k a minute, a gold flame at 40k, a red flame at 75k.\nTags end with tokens, model and context %, which people on your network see too. While an agent waits, ❄ 4:23 is the prompt cache time left (yours alone).',
+    'An agent grows as it uses more tokens and catches fire when it uses them fast.',
   'tour.map.title': 'Moving the map',
-  'tour.map.body':
-    'Drag to pan and scroll to zoom, or use + and − at the top left; another button there fits the whole office to the window. Hover a button to see its name at once.\nGo ahead and try it. The view resets when you continue.',
-  'tour.map.bodyTouch':
-    'Drag with one finger to pan, pinch to zoom.\nGo ahead and try it. The view resets when you continue.',
+  'tour.map.body': 'Drag to move, scroll to zoom. Try it now if you like.',
+  'tour.map.bodyTouch': 'Drag with one finger to move, pinch to zoom. Try it now if you like.',
   'tour.switcher.title': 'Office switcher',
   'tour.switcher.body':
-    "🏠 Personal is just you, and where you start. 🌐 The public office is shared by everyone with the app on your network; people on other networks show up in the people panel only. 🔒 A room (team office) is one someone on your network opened, shared only by the people who joined it; while you're in it, you're not in the public office.\nThe app reopens the office you used last.",
+    '🏠 Personal is just you. 🌐 Public is everyone on your network. Join a room and it gets a tab too.',
   'tour.people.title': "Who's online",
   'tour.people.body':
-    'Everyone in this office is listed here, agents or not, people on other networks too, grouped by network with yours on top.\nClick someone on your network and the view follows their agents.',
+    'Everyone online now. Click someone on your network to move the view to them.',
   'tour.chat.title': 'Your character and status',
   'tour.chat.body':
-    'You have a character too. Walk it around with the arrow keys and sit down on a lounge chair. Sit in front of an arcade cabinet on the lounge top wall and its game starts at once; scores go to the hall of fame (one player per cabinet).\nType a status in the bar at the bottom and press Enter to show it over your head. Space+Enter jumps to the bar, Esc leaves it.',
-  'tour.transcript.title': 'Session details',
+    'Walk with the arrow keys. Type in the bar below and press Enter to show it over your head.\nSit at an arcade cabinet in the lounge to play.',
+  'tour.transcript.title': 'Session window',
   'tour.transcript.body':
-    'Click one of your agents, or its bubble, to open the whole session in its own window. For agents resting in the lounge, click your own character and pick one.\nMy prompts and Alt+↑/↓ take you through what you typed, and the minimap on the right jumps anywhere. The box at the bottom sends a prompt and answers approvals and questions.',
+    'Click one of your agents to open its whole conversation in a new window. You can send prompts there too.\nFor agents back in the lounge, click your own character.',
   'tour.usage.title': 'Token usage',
   'tour.usage.body':
-    "The 📊 button opens the usage panel: today's tokens, what each working agent is burning (working, waiting, error or done, with ＋ New session at the bottom), Codex limits, and your history over 7 days, 30 days or all time.\nThe Sessions tab finds past sessions by title or by what was said in them. Only this PC sees it.",
+    "Today's tokens, a chart per day, last week and last month compared, and where the tokens went. Find past sessions in the Sessions tab.",
   'tour.settingsButton.title': 'Settings',
-  'tour.settingsButton.body': 'Language, theme, profile, team offices and the rest live here.',
-  'tour.language.title': 'Language & theme',
-  'tour.language.body':
-    "Pick your language and a dark or light theme. Other people's agent activity shows up in your language too.\nThe sun/moon button at the top left flips the theme in one click.",
+  'tour.settingsButton.body': 'Change the language, theme, start at login and notifications.',
   'tour.profile.title': 'My profile',
-  'tour.profile.body':
-    "Pick a character (six people or the pets Claudio and Gitcat), a colour, a nickname and your name tag colours, or dress up piece by piece in the wardrobe.\nYour person and your agents use this look. Your PC account name always comes first and can't be changed.",
+  'tour.profile.body': 'Pick a character, clothes, nickname and name tag colours.',
   'tour.offices.title': 'Rooms (team offices)',
   'tour.offices.body':
-    'Give a room a title and, if you like, an access code: it shows up in the room list of everyone on your network, and a code must be typed to get in.\nCreate and join from the 🚪 button top left; the host can change the title, the max people (2–20) and the code, and remove people. Leaving the room’s screen, the host is first asked to confirm handing the room over. Everything inside is encrypted between the people in it.',
-  'tour.system.title': 'Start at login · Notifications · Updates',
-  'tour.system.body':
-    'Choose whether Pixel Office starts at login and which PC notifications you get: people coming and going, your agents waiting or done.\nUpdates install themselves. [Check for updates] checks right away.',
-  'tour.system.bodyNoAutostart':
-    'Choose which PC notifications you get: people coming and going, your agents waiting or done.\nUpdates install themselves. [Check for updates] checks right away.',
+    'Make or join a room for people on your network. You can set an access code.',
   'tour.layoutButton.title': 'Layout editor',
-  'tour.layoutButton.body': 'You can rearrange the office yourself. Let’s open the editor.',
-  'tour.floor.title': 'Floor',
-  'tour.floor.body':
-    'Pick a pattern and a colour, then click a room to paint the whole floor. In the server room it paints one zone at a time.\n[Copy] picks up a floor you already painted.',
-  'tour.walls.title': 'Walls',
-  'tour.walls.body': 'Walls stay where they are. You can only change their colour.',
-  'tour.furniture.title': 'Furniture',
-  'tour.furniture.body':
-    'Pick something and place it. Drag to move, Alt+drag to copy, R rotates, the colour button recolours. Carpets are in here too.\nDesks, chairs, PCs and arcade cabinets keep the office working, so they are fixed: you can recolour them but not move or remove them.',
-  'tour.background.title': 'Background',
-  'tour.background.body':
-    'Fill the space around the office with a solid colour, a floor pattern or a carpet.',
-  'tour.editorMore.title': 'Erase · Undo',
-  'tour.editorMore.body':
-    '[Erase] removes furniture and carpets but leaves floors, walls and fixed furniture alone. Ctrl+Z and Ctrl+Y undo and redo.\nEditing never moves the characters.',
-  'tour.save.title': 'Save',
-  'tour.save.body':
-    'Nothing is saved until you press [Save]. In the public or a team office, everyone there gets your layout, and the last save wins. [Cancel] or Esc throws your changes away, [Reset] brings back the default.',
+  'tour.layoutButton.body':
+    'Change floors, wall colours, furniture and the background. Press [Save] to keep it; everyone in the same office sees it.',
   'tour.install.title': 'Install as an app',
-  'tour.install.body':
-    'In Edge or Chrome you can install Pixel Office as an app, so it opens in its own window instead of a tab.\nClosed the prompt? Use the install icon in the address bar.',
-  'tour.done.title': 'All set!',
-  'tour.done.body':
-    'Start an agent and watch it walk in.\nThe ? button top left (Manual) replays this tour any time.',
+  'tour.install.body': 'In Edge or Chrome you can install this as an app with its own window.',
+  'tour.done.title': "That's it",
+  'tour.done.body': 'Start an agent and it shows up in the office.',
   'tour.done.bodyDemo':
-    'Start an agent and watch it walk in. The tour characters are heading out now.\nThe ? button top left (Manual) replays this tour any time.',
+    'Start an agent and it shows up in the office. The example characters leave now.',
   'toolbar.manual': 'Manual',
   'manual.title': 'Manual',
   'manual.search': 'Search features (e.g. status, tokens, team)',
@@ -2149,7 +2073,7 @@ const en: Record<Key, string> = {
     'Pair a phone from [Pair phone] at the bottom of the 📊 panel (QR + code). The phone shows usage and sessions, sends prompts to a session and gets session alerts.\nSessions opened with the channel (mobile-claude) also take tool approvals and multiple-choice answers (pick one, pick several or type your own) from the phone. The question stays open on the PC too; whichever side answers first wins.\n[＋ New session] at the bottom of the Now box starts only in the folders set on the PC under Pair phone → [Folders for new sessions] and their subfolders. None are set by default, so new sessions are off until you add one.',
   'tour.phone.title': 'Pair your phone',
   'tour.phone.body':
-    'Pair a phone from [Pair phone] at the bottom of the 📊 panel to follow sessions, send prompts, approve tools and answer multiple-choice questions while away from your desk.\nNew sessions from the phone start only inside the folders you allow in the Pair phone panel.',
+    '[Pair phone] at the bottom of the usage panel lets you follow and answer sessions from your phone.',
   'manual.demo.phoneQ': 'How should I proceed?',
   'manual.demo.phoneA': 'Quick',
   'manual.demo.phoneB': 'Thorough',
@@ -2163,8 +2087,7 @@ const en: Record<Key, string> = {
   'manual.tour.body':
     'The first time, a tour points at each part of the screen, with example characters.\nStart the tour at the top of this manual replays it any time. ← → step through it, Esc stops.',
   'tour.manual.title': 'Manual',
-  'tour.manual.body':
-    'The ? button top left opens the manual of every feature: pick one on the left, its animation and explanation show on the right.\nSearch at the top, and Start the tour replays this tour.',
+  'tour.manual.body': 'Every feature is explained here. You can replay this tour from here too.',
   'manual.demo.bg': 'Background',
   'manual.demo.chat': '🍜 At lunch',
   'manual.demo.chatHint': 'Space+Enter: status message',

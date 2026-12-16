@@ -132,9 +132,6 @@ test('visibleSteps: full tour on a desktop owner, fewer steps on smaller screens
   const phone = visibleSteps(new Set<Capability>(['profile']));
   for (const id of [
     'layoutButton',
-    'floor',
-    'editorMore',
-    'save',
     'switcher',
     'offices',
     'family',
@@ -145,14 +142,6 @@ test('visibleSteps: full tour on a desktop owner, fewer steps on smaller screens
     assert.ok(!phone.includes(id as never), id);
   }
   assert.ok(phone.includes('profile') && phone.includes('settingsButton'));
-  // No area-painting step any more (rooms are fixed); the editor goes floor → walls → furniture → background.
-  const editor = visibleSteps(new Set<Capability>(['edit']));
-  assert.deepEqual(editor.slice(editor.indexOf('floor'), editor.indexOf('background') + 1), [
-    'floor',
-    'walls',
-    'furniture',
-    'background',
-  ]);
 });
 
 const texts = {
@@ -217,14 +206,12 @@ test('roleAgents prefers demos and falls back to matching real agents', () => {
 });
 
 test('bodyKey picks the text matching what is on screen', () => {
-  const ctx = { demo: false, autostart: true, touch: false };
+  const ctx = { demo: false, touch: false };
   assert.equal(bodyKey('welcome', ctx), 'tour.welcome.body');
   assert.equal(bodyKey('welcome', { ...ctx, demo: true }), 'tour.welcome.bodyDemo');
   assert.equal(bodyKey('done', { ...ctx, demo: true }), 'tour.done.bodyDemo');
   assert.equal(bodyKey('map', { ...ctx, touch: true }), 'tour.map.bodyTouch');
-  assert.equal(bodyKey('system', { ...ctx, autostart: false }), 'tour.system.bodyNoAutostart');
-  assert.equal(bodyKey('save', ctx), 'tour.save.body');
-  assert.equal(bodyKey('floor', { demo: true, autostart: false, touch: true }), 'tour.floor.body');
+  assert.equal(bodyKey('usage', { demo: true, touch: true }), 'tour.usage.body');
 });
 
 test('tourReducer: start, next, prev, skip, finish', () => {

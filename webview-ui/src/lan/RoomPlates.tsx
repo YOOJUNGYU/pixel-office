@@ -94,8 +94,6 @@ interface RoomPlatesProps {
   containerRef: RefObject<HTMLDivElement | null>;
   zoom: number;
   panRef: MutableRefObject<{ x: number; y: number }>;
-  /** The tour's room step shows the first room's popup without a hover. */
-  forceTip: boolean;
 }
 
 /** The room of a layout label (`legend.<room>` says what sends an agent there). */
@@ -108,14 +106,7 @@ const roomOf = (label: string) => ROOM_ORDER.find((r) => ROOM_LABELS[r] === labe
  * re-rendered only when a plate moved or changed — nothing while idle. Hover
  * opens the room's popup (RoomTip).
  */
-export function RoomPlates({
-  officeState,
-  lan,
-  containerRef,
-  zoom,
-  panRef,
-  forceTip,
-}: RoomPlatesProps) {
+export function RoomPlates({ officeState, lan, containerRef, zoom, panRef }: RoomPlatesProps) {
   const lang = useLang();
   const [plates, setPlates] = useState<Plate[]>([]);
   const [zonePlates, setZonePlates] = useState<ZonePlate[]>([]);
@@ -207,14 +198,13 @@ export function RoomPlates({
           )}
         </div>
       ))}
-      {plates.map((pl, i) => {
+      {plates.map((pl) => {
         const room = roomOf(pl.label);
-        const tip = room && (hovered === pl.label || (forceTip && i === 0));
+        const tip = room && hovered === pl.label;
         return (
           <div
             key={pl.label}
             data-room-plate={pl.label}
-            data-tour={i === 0 ? 'room-plate' : undefined}
             className="absolute select-none"
             style={{
               left: pl.left,

@@ -628,7 +628,6 @@ function App() {
           containerRef={containerRef}
           zoom={editor.zoom}
           panRef={editor.panRef}
-          forceTip={scene?.legend === true}
         />
 
         <LanOverlay
@@ -913,7 +912,6 @@ function App() {
           onSkip={() => tourDispatch({ type: 'skip' })}
           context={{
             demo: tourDemoRef.current,
-            autostart: autostart?.supported === true,
             touch: isMobile,
           }}
         />
