@@ -190,6 +190,7 @@ const ko = {
   'pip.showing': '항상 위 작은 창에 표시 중',
   'pip.back': '여기로 되돌리기',
   'system.free': '여유 {n}',
+  'system.noPrograms': '프로그램별 사용량을 읽을 수 없습니다',
   'viewMode.toOffice': '오피스 보기',
   'modeChoice.title': '어떻게 쓰시겠어요?',
   'modeChoice.sub':
@@ -926,7 +927,7 @@ const ko = {
     'SHELL 캐릭터를 누르면 그 명령의 출력이 터미널처럼 보여요.\n출력 파일이 없으면 그 셸을 띄운 세션 대화가 열립니다.',
   'manual.usage.title': '토큰 사용량 (📊)',
   'manual.usage.body':
-    '왼쪽 위 📊 버튼을 누르면 사용량 패널이 열려요. 오른쪽·아래 끝과 모서리를 끌어 크기를 바꿀 수 있어요.\n"지금"에는 오늘 쓴 토큰과 일하는 에이전트별 토큰·모델·분당 사용량이 나와요.\n아래 기록은 7일/30일/전체: 날짜별 막대, 캐시 읽기, 프로젝트·모델 비중, 많이 쓴 세션 10개. 이 PC에서만 보여요.',
+    '왼쪽 위 📊 버튼을 누르면 사용량 패널이 열려요. 오른쪽·아래 끝과 모서리를 끌어 크기를 바꿀 수 있어요.\n"지금"에는 오늘 쓴 토큰과 일하는 에이전트별 토큰·모델·분당 사용량이 나와요.\n그 아래는 이 PC 전체의 CPU·메모리와, 많이 쓰는 프로그램 순위예요(5위까지 보이고 스크롤하면 다음 순위).\n아래 기록은 7일/30일/전체: 날짜별 막대, 캐시 읽기, 프로젝트·모델 비중, 많이 쓴 세션 10개. 이 PC에서만 보여요.',
   'manual.sessionFinder.title': '세션 찾기',
   'manual.sessionFinder.body':
     '사용량 패널의 세션 탭에 지난 세션이 최신순으로 나와요. 실제로 일한 시간, 도구 횟수, 고친 횟수도 함께.\n제목과 폴더로 찾고, [대화 내용까지]를 켜면 프롬프트와 답변에서 찾아요.\n결과를 누르면 대화 창이 그 자리에서 열리고 ↑/↓로 일치한 곳을 오갑니다.\n행에 마우스를 올리면 [열기] 단추가 나와요. 누르면 이 PC에 터미널 창이 열려 바로 그 세션으로 resume 합니다. 대화 창 상태 줄 오른쪽 끝의 [터미널에서 열기]도 같습니다. 헤더의 [ID]는 세션 ID·시작 폴더·`cd <시작 폴더> && claude --resume <세션 ID>` 명령을 보여 주고 각각 복사합니다.',
@@ -1238,6 +1239,7 @@ const en: Record<Key, string> = {
   'pip.showing': 'Shown in the always-on-top window',
   'pip.back': 'Bring it back here',
   'system.free': '{n} free',
+  'system.noPrograms': 'Cannot read usage per program',
   'viewMode.toOffice': 'Show office',
   'modeChoice.title': 'How do you want to use it?',
   'modeChoice.sub':
@@ -1975,7 +1977,7 @@ const en: Record<Key, string> = {
     "Click a SHELL character to see its command's output as a terminal.\nWithout an output file, the session that started it opens instead.",
   'manual.usage.title': 'Token usage (📊)',
   'manual.usage.body':
-    "The 📊 button top left opens the usage panel; drag its right or bottom edge or its corner to resize it.\nNow: today's tokens and each working agent's tokens, model and rate per minute.\nHistory over 7 days / 30 days / all: daily bars, cache reads, projects and models, the top 10 sessions. Only this PC sees it.",
+    "The 📊 button top left opens the usage panel; drag its right or bottom edge or its corner to resize it.\nNow: today's tokens and each working agent's tokens, model and rate per minute.\nBelow it: this PC's CPU and memory, each with the programs using the most (top 5, scroll for the rest).\nHistory over 7 days / 30 days / all: daily bars, cache reads, projects and models, the top 10 sessions. Only this PC sees it.",
   'manual.sessionFinder.title': 'Finding sessions',
   'manual.sessionFinder.body':
     "The usage panel's Sessions tab lists past sessions newest first, with active time, tool calls and edits.\nSearch titles and folders, or turn on Conversations too to search prompts and replies.\nA hit opens the session window right there; ↑/↓ moves between matches.\nHover a row for the Open button: it opens a terminal window on this PC already resuming that session. Open in terminal at the right end of the session window's status line does the same. [ID] in its header shows the session id, start folder and `cd <start folder> && claude --resume <session id>`, each with Copy.",

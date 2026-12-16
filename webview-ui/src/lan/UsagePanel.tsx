@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { OfficeAgent } from '../../../core/src/lan.js';
 import { heatOf } from '../../../core/src/lan.js';
 import type {
+  ProgramLoad,
   SystemLoad,
   UsageLimit,
   UsageLoaded,
@@ -19,6 +20,8 @@ import {
   LAN_PROVIDER_COLORS,
   LIMIT_PACE_WARN_PTS,
   LIMIT_STALE_SEC,
+  PROGRAM_ROW_PX,
+  PROGRAM_ROWS,
   SYSTEM_LOAD_LEVELS,
   USAGE_CACHE_H,
   USAGE_DAILY_H,
@@ -213,8 +216,8 @@ export function UsagePanel({
             </>
           ) : (
             <>
-              {now.system && <System load={now.system} />}
               <NowPanel agents={agents} today={now.today} scanning={scanning} footer={nowFooter} />
+              {now.system && <System load={now.system} />}
               {!!now.limits?.length && <Limits limits={now.limits} />}
               {data?.range === range ? (
                 <History data={data} />
@@ -434,24 +437,71 @@ function GroupRow({ mains, onToggle }: { mains: OfficeAgent[]; onToggle: () => v
   );
 }
 
-/** This PC as a whole (every process): CPU | memory, one row, each half a bar coloured by load. */
+/** This PC as a whole (every process): CPU | memory, one row, each half a bar coloured by load
+ *  over the programs using the most of it. */
 function System({ load }: { load: SystemLoad }) {
   const memPct = (load.memUsed / load.memTotal) * 100;
   return (
     <section data-system className="pixel-panel flex gap-16 px-10 py-6">
-      <LoadBar
-        name="CPU"
-        pct={load.cpu}
-        value={`${load.cpu.toFixed(0)}%`}
-        free={t('system.free', { n: `${(100 - load.cpu).toFixed(0)}%` })}
-      />
-      <LoadBar
-        name={t('system.mem')}
-        pct={memPct}
-        value={`${bytesText(load.memUsed)}/${bytesText(load.memTotal)}`}
-        free={t('system.free', { n: bytesText(load.memTotal - load.memUsed) })}
-      />
+      <div className="flex-1 min-w-0">
+        <LoadBar
+          name="CPU"
+          pct={load.cpu}
+          value={`${load.cpu.toFixed(0)}%`}
+          free={t('system.free', { n: `${(100 - load.cpu).toFixed(0)}%` })}
+        />
+        <Programs name="CPU" list={load.programs} by="cpu" text={(n) => `${n.toFixed(1)}%`} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <LoadBar
+          name={t('system.mem')}
+          pct={memPct}
+          value={`${bytesText(load.memUsed)}/${bytesText(load.memTotal)}`}
+          free={t('system.free', { n: bytesText(load.memTotal - load.memUsed) })}
+        />
+        <Programs name={t('system.mem')} list={load.programs} by="mem" text={bytesText} />
+      </div>
     </section>
+  );
+}
+
+/** Programs by CPU or memory: PROGRAM_ROWS of them visible, the rest by scrolling inside. */
+function Programs({
+  name,
+  list,
+  by,
+  text,
+}: {
+  name: string;
+  list?: ProgramLoad[];
+  by: 'cpu' | 'mem';
+  text: (n: number) => string;
+}) {
+  const rows = (list ?? []).filter((p) => p[by] > 0).sort((a, b) => b[by] - a[by]);
+  return (
+    <ol
+      data-programs={by}
+      aria-label={name}
+      tabIndex={0}
+      className="m-0 mt-4 p-0 pr-4 list-none overflow-y-auto pixel-scrollbar text-xs"
+      style={{ height: PROGRAM_ROWS * PROGRAM_ROW_PX }}
+    >
+      {!list && (
+        <li>
+          <Loading text={t('usage.loading')} />
+        </li>
+      )}
+      {list?.length === 0 && <li className="text-text-muted">{t('system.noPrograms')}</li>}
+      {rows.map((p, i) => (
+        <li key={p.name} className="flex items-center gap-6" style={{ height: PROGRAM_ROW_PX }}>
+          <span className="shrink-0 w-16 text-right font-mono text-text-muted">{i + 1}</span>
+          <span className="flex-1 truncate" title={p.name}>
+            {p.name}
+          </span>
+          <span className="shrink-0 font-mono">{text(p[by])}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -469,11 +519,7 @@ function LoadBar({
   const p = Math.min(100, Math.max(0, pct));
   const level = loadLevel(p, SYSTEM_LOAD_LEVELS);
   return (
-    <div
-      data-load={level}
-      title={free}
-      className={`flex-1 min-w-0 flex items-center gap-6 text-xs load-${level}`}
-    >
+    <div data-load={level} title={free} className={`flex items-center gap-6 text-xs load-${level}`}>
       <span className="shrink-0 font-bold">{name}</span>
       <span
         className="flex-1 min-w-[24px] h-8"

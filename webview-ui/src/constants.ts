@@ -1061,6 +1061,9 @@ export const MANUAL_COLORS = {
 
 /** This PC's load in the usage panel: CPU / memory % from which it reads 보통, 높음, 위험. */
 export const SYSTEM_LOAD_LEVELS = [50, 75, 90] as const;
+/** The program rankings under the CPU and memory bars: rows visible without scrolling. */
+export const PROGRAM_ROWS = 5;
+export const PROGRAM_ROW_PX = 18;
 /** Usage-only mode's always-on-top window (Document Picture-in-Picture): its first size. */
 export const PIP_WIDTH_PX = 460;
 export const PIP_HEIGHT_PX = 600;

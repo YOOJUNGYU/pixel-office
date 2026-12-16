@@ -179,7 +179,7 @@ export async function checkLocal(
 
 // Every process's stat line, read by the shell's own `read` (no process per file): the
 // trees under the registry pids. Rides the liveness check that runs anyway (no extra wsl.exe).
-const TREE_SCRIPT =
+export const TREE_SCRIPT =
   'echo "clk $(getconf CLK_TCK) $(getconf PAGESIZE)"; ' +
   'for f in /proc/[0-9]*/stat; do read -r l < "$f" && echo "t $l"; done 2>/dev/null';
 

@@ -631,6 +631,13 @@ export interface SystemLoad {
   cores: number;
   memUsed: number;
   memTotal: number;
+  programs?: ProgramLoad[];
+}
+
+export interface ProgramLoad {
+  name: string;
+  cpu: number;
+  mem: number;
 }
 
 export interface UsageLoaded {

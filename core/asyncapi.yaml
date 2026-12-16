@@ -795,6 +795,28 @@ components:
         memTotal:
           type: integer
           minimum: 1
+        programs:
+          type: array
+          description: The top CPU and memory users (processes of one name together), CPU first, read every 15-20 seconds. Absent = not read yet, empty = this PC can't be read.
+          items:
+            $ref: '#/components/schemas/ProgramLoad'
+
+    ProgramLoad:
+      type: object
+      additionalProperties: false
+      required: [name, cpu, mem]
+      properties:
+        name:
+          type: string
+        cpu:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Share of the whole PC (all cores), %.
+        mem:
+          type: integer
+          minimum: 0
+          description: Bytes (Windows private working set, else resident).
 
     UsageLimit:
       type: object

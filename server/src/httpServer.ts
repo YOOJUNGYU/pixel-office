@@ -44,6 +44,7 @@ import {
 } from './constants.js';
 import type { FileStateAdapter } from './fileStateAdapter.js';
 import type { LanService } from './lan/office.js';
+import { programSampler } from './lan/programs.js';
 import { systemSampler } from './lan/systemLoad.js';
 import { openTerminal, terminalLaunch } from './lan/terminal.js';
 import type { TranscriptService } from './lan/transcript.js';
@@ -271,6 +272,7 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
     // ponytail: advances only while a usage panel is open, so its first value after a pause
     // averages the whole pause; the next second is exact.
     const sampleSystem = systemSampler();
+    const samplePrograms = programSampler();
     const timer = setInterval(() => {
       // The room on screen: host upkeep, or a takeover when the host is gone.
       try {
@@ -315,7 +317,7 @@ export async function createHttpServer(options: HttpServerOptions): Promise<Http
           today: options.usage.today(),
           scanning: options.usage.scanning,
           ...(limits.length > 0 && { limits }),
-          system: sampleSystem(),
+          system: { ...sampleSystem(), programs: samplePrograms() },
         };
         for (const c of usageRanges.keys()) safeSend(c, now);
       }

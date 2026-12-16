@@ -76,6 +76,13 @@ export const CLAUDE_SESSIONS_DIR_NAME = 'sessions';
 export const WSL_PROC_TIMEOUT_MS = 3_000;
 /** Most output the process-tree dump (one stat line per process) may give: ~16k processes. */
 export const PROC_TREE_MAX_BYTES = 8 * 1024 * 1024;
+/** The usage panel's program list: a new reading this long after the last one ended. */
+export const PROGRAMS_INTERVAL_MS = 15_000;
+export const PROGRAMS_TIMEOUT_MS = 15_000;
+/** An older list (the panel was closed, readings fail) is not shown any more. */
+export const PROGRAMS_STALE_MS = 60_000;
+/** Programs sent per ranking (CPU, memory). */
+export const PROGRAMS_MAX = 50;
 /** A Codex session whose turn ended (task_complete / turn_aborted) leaves after this since its last line. */
 export const CODEX_ENDED_TTL_MS = 10 * 60_000;
 /** A Codex shell nobody polled for this long leaves: Codex records an exit only when the model
