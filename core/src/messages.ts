@@ -646,6 +646,9 @@ export interface UsageLoaded {
   scanning: boolean;
   totals: UsageTotals;
   days: UsageDay[];
+  prev?: UsagePeriod;
+  compare: UsageCompare;
+  kinds: UsageKindShare[];
   projects: UsageProject[];
   models: UsageModel[];
   providers: UsageProvider[];
@@ -669,7 +672,31 @@ export interface UsageDay {
   output: number;
   cacheCreate: number;
   cacheRead: number;
+  sessions: number;
 }
+
+export interface UsagePeriod {
+  days: UsageDay[];
+  totals: UsageTotals;
+}
+
+export interface UsageCompare {
+  week: UsageVersus;
+  month: UsageVersus;
+}
+
+export interface UsageVersus {
+  cur: number[];
+  prev: number[];
+}
+
+export interface UsageKindShare {
+  kind: UsageKind;
+  billable: number;
+}
+
+export type UsageKind =
+  'code' | 'read' | 'data' | 'web' | 'test' | 'run' | 'chat' | 'context' | 'other';
 
 export interface UsageProject {
   name: string;

@@ -1,4 +1,5 @@
 import type { Provider } from '../../../core/src/lan.js';
+import type { UsageKind } from '../../../core/src/messages.js';
 import {
   CLAUDE_CACHE_TTL_LONG_MS,
   CLAUDE_CACHE_TTL_MS,
@@ -9,7 +10,18 @@ import {
   USAGE_RATE_WINDOW_MS,
   VIEW_TITLE_MAX,
 } from '../constants.js';
+import { codexCall } from './codexParser.js';
 import { isPrompt, lineTime } from './session.js';
+import {
+  addShares,
+  type KindFold,
+  newKinds,
+  nextTurn,
+  noteResult,
+  type Shares,
+  takePending,
+  toolKind,
+} from './usageKind.js';
 
 export interface Tally {
   input: number;
@@ -21,7 +33,8 @@ export const billable = (t: Tally) => t.input + t.output + t.cacheCreate;
 
 export interface FileFold {
   provider: Provider;
-  byMsg: Record<string, { ts: number; model: string; t: Tally }>;
+  /** `k` = the first tool the message called: what its output tokens went into. */
+  byMsg: Record<string, { ts: number; model: string; t: Tally; k?: UsageKind }>;
   total: Tally;
   codexLast?: Tally;
   model: string;
@@ -40,6 +53,16 @@ export interface FileFold {
   limits?: { ts: number; windows: LimitWindow[] };
   /** Activity (absent in files folded before 1.0.65 until `UsageIndex` backfills it). */
   act?: Activity;
+  /** Tokens by kind (absent in files folded before 1.0.103 until `UsageIndex` backfills it). */
+  kinds?: KindFold;
+}
+/** What one line added: tokens (`ts`'s day) and their shares per kind (`kts`'s day). */
+export interface LineDelta {
+  ts: number;
+  model: string;
+  d: Tally;
+  k?: Shares;
+  kts?: number;
 }
 /** Work done in a file: active ms (gaps between lines ≤ USAGE_ACTIVE_GAP_MS), tool calls, edits;
  *  `at` = the last line's time. */
@@ -95,6 +118,7 @@ export function newFold(provider: Provider): FileFold {
     big: { n: 0, last: 0 },
     recent: [],
     act: newActivity(),
+    kinds: newKinds(),
   };
 }
 
@@ -149,11 +173,30 @@ function record(f: FileFold, ts: number, model: string, d: Tally, now: number) {
   return { ts, model, d };
 }
 
-function claude(f: FileFold, rec: Obj, ts: number, now: number) {
+/** `r` with its shares per kind, also counted into the file's own sum. */
+function withKinds(f: FileFold, r: LineDelta, k: Shares, kts: number): LineDelta {
+  if (f.kinds) addShares(f.kinds.sum, k);
+  return f.kinds ? { ...r, k, kts } : r;
+}
+
+function claude(f: FileFold, rec: Obj, ts: number, now: number): LineDelta | null {
   const msg = obj(rec.message);
   if (rec.type === 'assistant') {
     const model = str(msg.model);
     if (model) f.model = model;
+    const id = str(msg.id);
+    const old = id ? f.byMsg[id] : undefined;
+    let kind = old?.k;
+    if (f.kinds) {
+      if (!old) nextTurn(f.kinds);
+      for (const b of Array.isArray(msg.content) ? msg.content.map(obj) : []) {
+        if (b.type !== 'tool_use') continue;
+        const i = obj(b.input);
+        const k = toolKind(f.kinds, str(b.name), str(i.command), str(i.file_path));
+        f.kinds.calls[str(b.id)] = [k, f.kinds.turn];
+        kind ??= k; // ponytail: a message calling several kinds of tools counts as its first
+      }
+    }
     const u = obj(msg.usage);
     if (!Object.keys(u).length) return null;
     const t: Tally = {
@@ -168,19 +211,31 @@ function claude(f: FileFold, rec: Obj, ts: number, now: number) {
       else if (num(c.ephemeral_5m_input_tokens)) f.cache1h = false;
       f.cacheAt = Math.max(f.cacheAt ?? 0, ts);
     }
-    const id = str(msg.id);
-    const old = id ? f.byMsg[id] : undefined;
     if (id) {
       delete f.byMsg[id]; // re-insert last: insertion order = age
-      f.byMsg[id] = { ts: old?.ts ?? ts, model: f.model, t };
+      f.byMsg[id] = { ts: old?.ts ?? ts, model: f.model, t, ...(kind && { k: kind }) };
     }
-    return record(f, ts, f.model, old ? sub(t, old.t) : t, now);
+    const d = old ? sub(t, old.t) : t;
+    const r = record(f, ts, f.model, d, now);
+    // A later line of the message named its tool: its output so far moves there from `chat`.
+    const moved = old && kind !== old.k ? old.t.output : 0;
+    if (!f.kinds || (!r && !moved)) return r;
+    const fresh = d.input + d.cacheCreate;
+    const k: Shares = old ? { chat: fresh } : takePending(f.kinds, fresh, d.cacheRead);
+    const out: Shares = { chat: -moved };
+    addShares(out, { [kind ?? 'chat']: d.output + moved });
+    addShares(k, out);
+    addShares(f.kinds.pend, out); // the next call reads it back in
+    return withKinds(f, r ?? { ts, model: f.model, d }, k, old?.ts ?? ts);
   }
   if (rec.type === 'user') {
     const content = msg.content;
     if (Array.isArray(content)) {
       const results = content.filter((b) => obj(b).type === 'tool_result');
-      for (const r of results) noteBig(f, textOf(obj(r).content).length);
+      for (const r of results.map(obj)) {
+        noteBig(f, textOf(r.content).length);
+        if (f.kinds) noteResult(f.kinds, str(r.tool_use_id), r.content, false);
+      }
       if (results.length) return null;
     }
     if (rec.isMeta !== true) {
@@ -191,10 +246,18 @@ function claude(f: FileFold, rec: Obj, ts: number, now: number) {
   return null;
 }
 
-function codex(f: FileFold, rec: Obj, ts: number, now: number) {
+function codex(f: FileFold, rec: Obj, ts: number, now: number): LineDelta | null {
   const p = obj(rec.payload);
   if (rec.type === 'turn_context' && str(p.model)) f.model = str(p.model);
   if (rec.type === 'response_item') {
+    const call = f.kinds && codexCall(p);
+    if (f.kinds && call) {
+      const k = toolKind(f.kinds, call.name, call.cmd, '');
+      if (str(p.call_id)) f.kinds.calls[str(p.call_id)] = [k, f.kinds.turn];
+      f.kinds.out ??= k;
+    }
+    if (f.kinds && (p.type === 'function_call_output' || p.type === 'custom_tool_call_output'))
+      noteResult(f.kinds, str(p.call_id), p.output, true);
     if (p.type === 'function_call_output') {
       const out = textOf(p.output);
       noteBig(f, out.length);
@@ -216,7 +279,16 @@ function codex(f: FileFold, rec: Obj, ts: number, now: number) {
     const prev = f.codexLast;
     f.codexLast = cur;
     const sum = (t: Tally) => t.input + t.output + t.cacheRead;
-    return record(f, ts, f.model, prev && sum(cur) >= sum(prev) ? sub(cur, prev) : cur, now);
+    const d = prev && sum(cur) >= sum(prev) ? sub(cur, prev) : cur;
+    const r = record(f, ts, f.model, d, now);
+    if (!f.kinds || !r) return r; // a repeated report
+    const k = takePending(f.kinds, d.input, d.cacheRead);
+    const out: Shares = { [f.kinds.out ?? 'chat']: d.output };
+    addShares(k, out);
+    addShares(f.kinds.pend, out);
+    f.kinds.out = undefined;
+    nextTurn(f.kinds);
+    return withKinds(f, r, k, ts);
   }
   return null;
 }
@@ -242,11 +314,7 @@ export function cacheLeft(f: FileFold, now: number): number {
 }
 
 /** Applies one JSONL line; returns the per-day delta it produced (for buckets), or null. */
-export function foldLine(
-  f: FileFold,
-  line: string,
-  now: number,
-): { ts: number; model: string; d: Tally } | null {
+export function foldLine(f: FileFold, line: string, now: number): LineDelta | null {
   let rec: unknown;
   try {
     rec = JSON.parse(line);

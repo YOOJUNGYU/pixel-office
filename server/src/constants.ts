@@ -353,6 +353,10 @@ export const USAGE_RATE_WINDOW_MS = 120_000;
 /** Token usage: a tool result of at least this many tokens (chars / USAGE_CHARS_PER_TOKEN) is "big". */
 export const USAGE_BIG_RESULT_TOKENS = 50_000;
 export const USAGE_CHARS_PER_TOKEN = 4;
+/** Token usage by kind: what one picture in a tool result is taken to cost. */
+export const USAGE_IMAGE_TOKENS = 1_500;
+/** A call that finds this many fewer cached tokens than the context had re-read an expired cache. */
+export const USAGE_CACHE_LOSS_MIN = 2_000;
 /** Claude prompt cache lifetimes: the default, and the 1-hour one (a call that wrote
  *  `cache_creation.ephemeral_1h_input_tokens`). */
 export const CLAUDE_CACHE_TTL_MS = 5 * 60_000;

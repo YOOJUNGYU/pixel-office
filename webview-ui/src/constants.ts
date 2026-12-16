@@ -955,10 +955,26 @@ export const USAGE_SHARE_COLORS = [
   'var(--usage-share-4)',
   'var(--usage-share-5)',
 ] as const;
+/** Line charts: this period's line and the one before it (dashed). */
+export const USAGE_LINE_COLOR = 'var(--usage-line)';
+export const USAGE_PREV_COLOR = 'var(--usage-prev)';
+/** What tokens went into, in slice order: neighbours were checked apart for colour-blind eyes in
+ *  both themes, so keep the order (`other` is the neutral one). */
+export const USAGE_KIND_COLORS = {
+  code: 'var(--usage-kind-1)',
+  read: 'var(--usage-kind-2)',
+  data: 'var(--usage-kind-3)',
+  web: 'var(--usage-kind-4)',
+  test: 'var(--usage-kind-5)',
+  run: 'var(--usage-kind-6)',
+  chat: 'var(--usage-kind-7)',
+  context: 'var(--usage-kind-8)',
+  other: 'var(--usage-kind-other)',
+} as const;
 /** SVG chart sizes (viewBox px, scaled to the window width). */
 export const USAGE_CHART_W = 640;
-export const USAGE_DAILY_H = 120;
-export const USAGE_CACHE_H = 60;
+export const USAGE_TREND_H = 160;
+export const USAGE_COMPARE_H = 80;
 export const USAGE_SHARE_H = 14;
 
 // ── Lounge arcade (sitting at a cabinet opens the games, `lan/ArcadePanel.tsx`) ──
@@ -1062,7 +1078,7 @@ export const MANUAL_COLORS = {
 /** This PC's load in the usage panel: CPU / memory % from which it reads 보통, 높음, 위험. */
 export const SYSTEM_LOAD_LEVELS = [50, 75, 90] as const;
 /** The program rankings under the CPU and memory bars: rows visible without scrolling. */
-export const PROGRAM_ROWS = 5;
+export const PROGRAM_ROWS = 10;
 export const PROGRAM_ROW_PX = 18;
 /** Usage-only mode's always-on-top window (Document Picture-in-Picture): its first size. */
 export const PIP_WIDTH_PX = 460;

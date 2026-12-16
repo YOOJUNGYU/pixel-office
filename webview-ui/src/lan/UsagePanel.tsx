@@ -23,13 +23,10 @@ import {
   PROGRAM_ROW_PX,
   PROGRAM_ROWS,
   SYSTEM_LOAD_LEVELS,
-  USAGE_CACHE_H,
-  USAGE_DAILY_H,
   USAGE_MODEL_COLORS,
   USAGE_PANEL_SIZE_KEY,
   USAGE_RANGE_KEY,
   USAGE_SHARE_COLORS,
-  USAGE_TOKEN_COLORS,
 } from '../constants.js';
 import { t, useLang } from '../i18n.js';
 import { transport } from '../transport/index.js';
@@ -39,8 +36,8 @@ import { Loading } from './Loading.js';
 import { PanelGrips } from './PanelGrips.js';
 import { SessionFinder, SessionRow } from './SessionFinder.js';
 import { openPopout } from './transcriptWindows.js';
-import { DayBars, HBars, ShareBar, Swatch } from './UsageCharts.js';
-import { hitRate } from './usageCharts.js';
+import { HBars, ShareBar } from './UsageCharts.js';
+import { Kinds, Trend, Versus } from './UsageHistory.js';
 import { cacheChipText, limitPace, spanText, windowName } from './usageLimits.js';
 import { useResizable } from './usagePanelSize.js';
 import {
@@ -688,38 +685,15 @@ function History({ data }: { data: UsageLoaded }) {
   const { totals } = data;
   const empty = totals.billable === 0 && totals.cacheRead === 0 && data.top.length === 0;
   if (empty) return <div className="text-sm text-text-muted px-2">{t('usage.empty')}</div>;
-  const kpis: Array<[string, string, string]> = [
-    [t('usage.kpi.billable'), tokensText(totals.billable), t('usage.tip.billable')],
-    [t('usage.tok.cacheRead'), tokensText(totals.cacheRead), t('usage.tip.cacheRead')],
-    [t('usage.kpi.hit'), hitRate(totals), t('usage.tip.hit')],
-    [t('usage.kpi.sessions'), String(totals.sessions), t('usage.tip.sessions')],
-  ];
-  const dayKeys = ['input', 'output', 'cacheCreate'] as const;
   return (
     <>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-8">
-        {kpis.map(([label, value, tip]) => (
-          <div key={label} className="pixel-panel px-8 py-6 cursor-help" title={tip}>
-            <div className="text-2xs text-text-muted">{label}</div>
-            <div className="text-xl font-bold font-mono">{value}</div>
-          </div>
-        ))}
+      <Trend data={data} />
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-8">
+        <Versus unit="week" v={data.compare.week} />
+        <Versus unit="month" v={data.compare.month} />
       </div>
-
-      <Section title={t('usage.daily')}>
-        <DayBars days={data.days} keys={[...dayKeys]} height={USAGE_DAILY_H} />
-        <div className="flex gap-12 mt-4 text-xs">
-          {dayKeys.map((k) => (
-            <span key={k} className="flex items-center gap-4">
-              <Swatch color={USAGE_TOKEN_COLORS[k]} />
-              {t(`usage.tok.${k}`)}
-            </span>
-          ))}
-        </div>
-      </Section>
-
-      <Section title={t('usage.dailyCache')}>
-        <DayBars days={data.days} keys={['cacheRead']} height={USAGE_CACHE_H} />
+      <Section title={t('usage.kinds')}>
+        <Kinds kinds={data.kinds} total={totals.billable} />
       </Section>
 
       {data.projects.length > 0 && (

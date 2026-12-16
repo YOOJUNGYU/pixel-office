@@ -432,31 +432,49 @@ const rnd = (() => {
 
 export function usageLoaded(range = '30d', now = Date.UTC(2026, 10, 12, 9)) {
   const n = range === '7d' ? 7 : range === '30d' ? 30 : 74;
-  const days = [];
-  for (let i = n - 1; i >= 0; i--) {
+  const all = [];
+  for (let i = Math.max(2 * n, 62) - 1; i >= 0; i--) {
     const d = new Date(now - i * DAY);
     const dow = d.getUTCDay();
     const weekend = dow === 0 || dow === 6;
     const k = weekend ? 0.15 : 0.5 + rnd() * 1.1;
     const quietDay = !weekend && rnd() < 0.08;
     const m = quietDay ? 0 : k;
-    days.push({
+    all.push({
       day: d.toISOString().slice(0, 10),
       input: Math.round(m * 90_000 * (0.6 + rnd())),
       output: Math.round(m * 260_000 * (0.6 + rnd())),
       cacheCreate: Math.round(m * 1_900_000 * (0.6 + rnd())),
       cacheRead: Math.round(m * 48_000_000 * (0.6 + rnd())),
+      sessions: Math.round(m * 12),
     });
   }
-  const sum = (key) => days.reduce((a, d) => a + d[key], 0);
-  const totals = {
-    input: sum('input'),
-    output: sum('output'),
-    cacheCreate: sum('cacheCreate'),
-    cacheRead: sum('cacheRead'),
-    sessions: Math.round(n * 9.4),
+  const days = all.slice(-n);
+  const billable = (d) => d.input + d.output + d.cacheCreate;
+  const totalsOf = (list, sessions) => {
+    const sum = (key) => list.reduce((a, d) => a + d[key], 0);
+    const t = {
+      input: sum('input'),
+      output: sum('output'),
+      cacheCreate: sum('cacheCreate'),
+      cacheRead: sum('cacheRead'),
+      sessions,
+    };
+    return { billable: billable(t), ...t };
   };
-  totals.billable = totals.input + totals.output + totals.cacheCreate;
+  const totals = totalsOf(days, Math.round(n * 9.4));
+  const before = all.slice(-2 * n, -n);
+  // Calendar slices ending today (the last of `all`): `skip` days back, `len` long.
+  const per = (len, skip = 0) =>
+    all.slice(all.length - skip - len, all.length - skip).map(billable);
+  const today = new Date(now);
+  const dow = (today.getUTCDay() + 6) % 7;
+  const dom = today.getUTCDate();
+  const lastMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0)).getUTCDate();
+  const compare = {
+    week: { cur: per(dow + 1), prev: per(7, dow + 1) },
+    month: { cur: per(dom), prev: per(lastMonth, dom) },
+  };
   const share = (rows) => {
     const w = rows.reduce((a, r) => a + r[1], 0);
     return rows.map(([name, x]) => [name, Math.round((totals.billable * x) / w)]);
@@ -477,6 +495,17 @@ export function usageLoaded(range = '30d', now = Date.UTC(2026, 10, 12, 9)) {
     ['gpt-5-codex', 17],
     ['claude-haiku-5-5', 9],
   ]).map(([model, billable]) => ({ model, billable }));
+  const kinds = share([
+    ['code', 27],
+    ['context', 21],
+    ['read', 18],
+    ['chat', 11],
+    ['run', 8],
+    ['test', 7],
+    ['data', 4],
+    ['web', 3],
+    ['other', 1],
+  ]).map(([kind, billable]) => ({ kind, billable }));
   const providers = share([
     ['claude', 83],
     ['codex', 17],
@@ -508,6 +537,11 @@ export function usageLoaded(range = '30d', now = Date.UTC(2026, 10, 12, 9)) {
     scanning: false,
     totals,
     days,
+    ...(range !== 'all' && {
+      prev: { days: before, totals: totalsOf(before, Math.round(n * 8.1)) },
+    }),
+    compare,
+    kinds,
     projects,
     models,
     providers,

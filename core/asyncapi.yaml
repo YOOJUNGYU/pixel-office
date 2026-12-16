@@ -861,7 +861,7 @@ components:
     UsageDay:
       type: object
       additionalProperties: false
-      required: [day, input, output, cacheCreate, cacheRead]
+      required: [day, input, output, cacheCreate, cacheRead, sessions]
       properties:
         day:
           type: string
@@ -871,6 +871,67 @@ components:
         output: {type: integer, minimum: 0}
         cacheCreate: {type: integer, minimum: 0}
         cacheRead: {type: integer, minimum: 0}
+        sessions:
+          type: integer
+          minimum: 0
+          description: Sessions that spent tokens that day.
+
+    UsagePeriod:
+      description: The same number of days just before the range (absent for `all`).
+      type: object
+      additionalProperties: false
+      required: [days, totals]
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageDay'
+        totals:
+          $ref: '#/components/schemas/UsageTotals'
+
+    UsageCompare:
+      type: object
+      additionalProperties: false
+      required: [week, month]
+      properties:
+        week:
+          $ref: '#/components/schemas/UsageVersus'
+        month:
+          $ref: '#/components/schemas/UsageVersus'
+
+    UsageVersus:
+      description: >-
+        Billable tokens per local day: `cur` = this week (from Monday) or month
+        up to today, `prev` = the whole week or month before it.
+      type: object
+      additionalProperties: false
+      required: [cur, prev]
+      properties:
+        cur:
+          type: array
+          items: {type: integer, minimum: 0}
+        prev:
+          type: array
+          items: {type: integer, minimum: 0}
+
+    UsageKind:
+      description: >-
+        What tokens went into: writing code or documents, reading code, reading
+        documents / data / pictures, the web, tests and browser checks, other
+        commands (build, git, run), the conversation (prompts, answers and
+        thinking without a tool), loading the context (a session's start, an
+        expired cache), other tools.
+      type: string
+      enum: [code, read, data, web, test, run, chat, context, other]
+
+    UsageKindShare:
+      type: object
+      additionalProperties: false
+      required: [kind, billable]
+      properties:
+        kind:
+          $ref: '#/components/schemas/UsageKind'
+        billable: {type: integer, minimum: 0}
 
     UsageProject:
       type: object
@@ -975,7 +1036,8 @@ components:
         most 8 entries, `top` at most 10.
       type: object
       additionalProperties: false
-      required: [type, range, scanning, totals, days, projects, models, providers, top]
+      required:
+        [type, range, scanning, totals, days, compare, kinds, projects, models, providers, top]
       properties:
         type:
           const: usageLoaded
@@ -989,6 +1051,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UsageDay'
+        prev:
+          $ref: '#/components/schemas/UsagePeriod'
+        compare:
+          $ref: '#/components/schemas/UsageCompare'
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageKindShare'
         projects:
           type: array
           maxItems: 8

@@ -6,6 +6,7 @@ import { StringDecoder } from 'node:string_decoder';
 
 import type { Provider } from '../../../core/src/lan.js';
 import type {
+  UsageKind,
   UsageLimit,
   UsageLoaded,
   UsageTopSession as SessionRow,
@@ -29,6 +30,7 @@ import type { TranscriptSource } from './scanner.js';
 import { folderOf } from './session.js';
 import { parseLines } from './transcript.js';
 import { addDays, dayKey, dayRange, dayStart } from './usageDays.js';
+import { addShares, type Shares } from './usageKind.js';
 import {
   type Activity,
   billable,
@@ -74,6 +76,11 @@ interface SessionEntry {
   /** Activity: tool calls and edits of every file, active time of the main file only. */
   act?: { ms: number; tools: number; edits: number };
 }
+/** A day's tokens by kind and the sessions that spent any (`s`: a set). */
+interface Work {
+  k: Shares;
+  s: Record<string, 1>;
+}
 type Days = Record<string, Record<string, Record<string, Record<string, Tally>>>>;
 interface Candidate {
   file: string;
@@ -108,6 +115,7 @@ export class UsageIndex {
   private files: Record<string, FileEntry> = {};
   private sessions: Record<string, SessionEntry> = nul();
   private days: Days = nul();
+  private work: Record<string, Work> = nul();
   private readOnly = false; // usage.json unreadable: never overwrite it
   private busy = false;
   private scan?: Promise<void>;
@@ -164,6 +172,11 @@ export class UsageIndex {
         }
         this.sessions = wrap(j.sessions, 1);
         this.days = wrap(j.days, 4);
+        if (j.work && typeof j.work === 'object')
+          for (const [day, w] of Object.entries<Partial<Work>>(j.work))
+            this.work[day] = { k: { ...w?.k }, s: wrap(w?.s, 1) };
+        // Written by a version without it: count every file again (backfillKinds).
+        else for (const e of Object.values(this.files)) delete e.fold.kinds;
         return;
       }
     } catch {
@@ -206,6 +219,7 @@ export class UsageIndex {
           files: this.files,
           sessions: this.sessions,
           days: this.days,
+          work: this.work,
         }),
         'utf-8',
       );
@@ -370,36 +384,37 @@ export class UsageIndex {
     const span = range === '7d' ? 7 : range === '30d' ? 30 : 0;
     const dates = dayRange(span ? addDays(today, -(span - 1)) : first, today);
     const startMs = dayStart(dates[0] ?? today);
-    const totals = { billable: 0, ...zero(), sessions: 0 };
     const projects = new Map<string, number>();
     const models = new Map<string, number>();
     const providers = new Map<string, number>();
-    const days: UsageLoaded['days'] = [];
     const bump = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n);
+    const kinds: Shares = {};
     for (const day of dates) {
-      const sum = zero();
+      addShares(kinds, this.work[day]?.k ?? {});
       for (const [folder, fm] of Object.entries(this.days[day] ?? {}))
         for (const [model, mm] of Object.entries(fm))
           for (const [provider, tally] of Object.entries(mm)) {
-            addTo(sum, tally);
             const b = billable(tally);
             bump(projects, folder, b);
             bump(models, model, b);
             bump(providers, provider, b);
           }
-      addTo(totals, sum);
-      days.push({ day, ...sum });
     }
-    totals.billable = billable(totals);
     const inRange = Object.entries(this.sessions).filter(([, s]) => s.lastTs >= startMs);
-    totals.sessions = inRange.length;
     const ranked = (m: Map<string, number>) =>
       [...m].filter(([, b]) => b > 0).sort((a, b) => b[1] - a[1]);
     return {
       range,
       scanning: this.busy,
-      totals,
-      days,
+      ...this.period(dates),
+      ...(span && {
+        prev: this.period(dayRange(addDays(dates[0], -span), addDays(dates[0], -1))),
+      }),
+      compare: this.compare(today),
+      kinds: (Object.entries(kinds) as Array<[UsageKind, number]>)
+        .filter(([, b]) => b > 0)
+        .sort((a, b) => b[1] - a[1])
+        .map(([kind, billable]) => ({ kind, billable })),
       projects: ranked(projects)
         .slice(0, TOP_PROJECTS)
         .map(([name, billable]) => ({ name, billable })),
@@ -410,6 +425,88 @@ export class UsageIndex {
         .slice(0, TOP_SESSIONS)
         .map(([key, s]) => this.row(key, s)),
     };
+  }
+
+  /** Daily tallies and totals of some consecutive dates. */
+  private period(dates: string[]): Pick<UsageLoaded, 'days' | 'totals'> {
+    const from = dayStart(dates[0]);
+    const to = dayStart(addDays(dates[dates.length - 1], 1));
+    const active = new Map(dates.map((d) => [d, new Set(Object.keys(this.work[d]?.s ?? {}))]));
+    let sessions = 0;
+    for (const [key, s] of Object.entries(this.sessions)) {
+      active.get(dayKey(s.lastTs))?.add(key); // also sessions whose transcript is gone
+      if (s.lastTs >= from && (s.firstTs || s.lastTs) < to) sessions++;
+    }
+    const sum = zero();
+    const days = dates.map((day) => {
+      const t = zero();
+      for (const f of Object.values(this.days[day] ?? {}))
+        for (const m of Object.values(f)) for (const p of Object.values(m)) addTo(t, p);
+      addTo(sum, t);
+      return { day, ...t, sessions: active.get(day)?.size ?? 0 };
+    });
+    return { days, totals: { billable: billable(sum), ...sum, sessions } };
+  }
+
+  /** Tokens per day: this week (from Monday) and month so far, the whole ones before them. */
+  private compare(today: string): UsageLoaded['compare'] {
+    const perDay = (from: string, to: string) => this.period(dayRange(from, to)).days.map(billable);
+    const monday = addDays(today, -((new Date(dayStart(today)).getDay() + 6) % 7));
+    const first = `${today.slice(0, 8)}01`;
+    const lastMonth = addDays(first, -1);
+    return {
+      week: { cur: perDay(monday, today), prev: perDay(addDays(monday, -7), addDays(monday, -1)) },
+      month: {
+        cur: perDay(first, today),
+        prev: perDay(`${lastMonth.slice(0, 8)}01`, lastMonth),
+      },
+    };
+  }
+
+  private addWork(ts: number, key: string, k: Shares): void {
+    const w = (this.work[dayKey(ts)] ??= { k: {}, s: nul() });
+    w.s[key] = 1;
+    addShares(w.k, k);
+  }
+
+  /** A file folded before tokens had kinds: fold what was already read again, once, for them. */
+  private async backfillKinds(e: FileEntry, file: string): Promise<void> {
+    const f = newFold(e.fold.provider);
+    const found: Array<[number, Shares]> = [];
+    const now = this.now();
+    try {
+      await this.eachLine(file, e.offset, (line) => {
+        const r = foldLine(f, line, now);
+        if (r?.k) found.push([r.kts ?? r.ts, r.k]);
+      });
+    } catch {
+      return; // unreadable now: the next scan tries again
+    }
+    for (const [ts, k] of found) this.addWork(ts, e.key, k);
+    e.fold.kinds = f.kinds;
+    this.dirty = true;
+  }
+
+  /** Every whole line of a file's first `size` bytes, yielding between chunks. */
+  private async eachLine(file: string, size: number, use: (line: string) => void): Promise<void> {
+    let pending: Buffer = Buffer.alloc(0); // whole bytes: no UTF-8 split across chunks
+    let pos = 0;
+    const fh = await fs.promises.open(file, 'r');
+    try {
+      while (pos < size) {
+        const buf = Buffer.alloc(Math.min(this.chunk, size - pos));
+        const { bytesRead } = await fh.read(buf, 0, buf.length, pos);
+        if (!bytesRead) break;
+        pos += bytesRead;
+        const data = Buffer.concat([pending, buf.subarray(0, bytesRead)]);
+        const end = data.lastIndexOf(10) + 1;
+        pending = data.subarray(end);
+        for (const line of data.subarray(0, end).toString('utf8').split('\n')) if (line) use(line);
+        await yieldLoop();
+      }
+    } finally {
+      await fh.close();
+    }
   }
 
   private addAct(s: SessionEntry, e: FileEntry, from: Activity, to: Activity): void {
@@ -424,34 +521,16 @@ export class UsageIndex {
     const act = newActivity();
     e.fold.act = act; // set first: a failed read is not retried (ponytail: undercounts that file)
     const s = this.sessions[e.key];
-    let pending: Buffer = Buffer.alloc(0); // whole bytes: no UTF-8 split across chunks
-    let pos = 0;
     // Spans folded before 1.0.65 took undated lines as the scan time: redo them from dated ones.
     let first = 0;
     let last = 0;
     try {
-      const fh = await fs.promises.open(file, 'r');
-      try {
-        while (pos < e.offset) {
-          const buf = Buffer.alloc(Math.min(this.chunk, e.offset - pos));
-          const { bytesRead } = await fh.read(buf, 0, buf.length, pos);
-          if (!bytesRead) break;
-          pos += bytesRead;
-          const data = Buffer.concat([pending, buf.subarray(0, bytesRead)]);
-          const end = data.lastIndexOf(10) + 1;
-          pending = data.subarray(end);
-          for (const line of data.subarray(0, end).toString('utf8').split('\n')) {
-            const ts = foldRaw(act, e.fold.provider, line);
-            if (ts !== undefined) {
-              if (!first || ts < first) first = ts;
-              if (ts > last) last = ts;
-            }
-          }
-          await yieldLoop();
-        }
-      } finally {
-        await fh.close();
-      }
+      await this.eachLine(file, e.offset, (line) => {
+        const ts = foldRaw(act, e.fold.provider, line);
+        if (ts === undefined) return;
+        if (!first || ts < first) first = ts;
+        if (ts > last) last = ts;
+      });
     } catch {
       // gone: keep what was counted
     }
@@ -612,6 +691,7 @@ export class UsageIndex {
     }
     // A shrunk file is re-read from 0 below: backfilling its old offset would count it twice.
     if (e && !e.fold.act && st.size >= e.offset) await this.backfill(e, c.file);
+    if (e && !e.fold.kinds && st.size >= e.offset) await this.backfillKinds(e, c.file);
     if (e && st.size === e.size) return false;
     if (e && st.size < e.offset) {
       // rewritten: take the old fold back out (ponytail: all of it from the day of its last line)
@@ -625,6 +705,12 @@ export class UsageIndex {
       };
       addTo(this.bucket(e.fold.lastTs || this.now(), e.fold, e.fold.model), neg);
       if (s) addTo(s.tally, neg);
+      if (e.fold.kinds)
+        addShares(
+          (this.work[dayKey(e.fold.lastTs || this.now())] ??= { k: {}, s: nul() }).k,
+          e.fold.kinds.sum,
+          -1,
+        );
       e.fold = newFold(e.fold.provider);
       e.offset = 0;
     }
@@ -722,6 +808,7 @@ export class UsageIndex {
       any = true;
       addTo(this.bucket(r.ts, e.fold, r.model || e.fold.model), r.d);
       addTo(s.tally, r.d);
+      if (r.k) this.addWork(r.kts ?? r.ts, e.key, r.k);
     }
     if (e.fold.act) this.addAct(s, e, before, e.fold.act);
     const f = e.fold;

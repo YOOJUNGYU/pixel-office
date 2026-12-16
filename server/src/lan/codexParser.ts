@@ -88,6 +88,30 @@ function legacyShell(args: Obj): string {
   return SHELLS.test(parts[0] ?? '') ? (parts.at(-1) ?? '') : parts.join(' ');
 }
 
+/** A rollout item that calls a tool → its function name and shell command (usage by kind). */
+export function codexCall(p: Obj): { name: string; cmd: string } | null {
+  if (p.type === 'web_search_call') return { name: 'web_search', cmd: '' };
+  if (p.type === 'custom_tool_call') {
+    const input = str(p.input);
+    const name = (p.name === 'exec' && FN_RE.exec(input)?.[1]) || str(p.name);
+    return {
+      name,
+      cmd: name === 'exec_command' ? unescape(CMD_RE.exec(input)?.[2] ?? '') : '',
+    };
+  }
+  if (p.type !== 'function_call' && p.type !== 'local_shell_call') return null;
+  let args = obj(p.action);
+  try {
+    if (typeof p.arguments === 'string') args = obj(JSON.parse(p.arguments));
+  } catch {
+    /* keep {} */
+  }
+  return {
+    name: str(p.name).replace(/^functions\./, '') || str(p.type),
+    cmd: legacyShell(args),
+  };
+}
+
 function onToolCall(
   s: SessionState,
   name: string,

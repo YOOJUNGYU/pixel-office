@@ -30,8 +30,10 @@ async function open(browser, { lang = 'ko', theme = 'dark', w = 1920, h = 1080 }
   const ready = page.waitForEvent('console', (m) => m.text().includes('Messages dispatched'));
   await page.goto(URL);
   await ready;
-  // Dev mode has no server socket: hide its "connecting…" badge.
-  await page.addStyleTag({ content: 'div:has(> span.pixel-pulse){display:none!important}' });
+  // Dev mode has no server socket: hide its "connecting…" badge and the first-start chooser.
+  await page.addStyleTag({
+    content: 'div:has(> span.pixel-pulse),[data-mode-chooser]{display:none!important}',
+  });
   return page;
 }
 
@@ -198,9 +200,7 @@ const shots = {
       if (range === '30d') {
         // The office with the panel open, then the panel alone with a day's tooltip.
         await page.screenshot({ path: path.join(OUT, `usage-office-${lang}.png`) });
-        const bars = page.locator('[data-usage-panel] svg rect[fill="transparent"]');
-        const n = await bars.count();
-        await bars.nth(Math.max(0, Math.floor(n / 2) - 4)).hover({ force: true }); // the daily chart's
+        await page.locator('[data-usage-trend] [data-line-chart]').hover(); // its middle day
         await page.waitForTimeout(300);
       }
       await clip(page, `usage-${range}`, lang, ['[data-usage-panel]'], { x: 4, top: 4, bottom: 4 });

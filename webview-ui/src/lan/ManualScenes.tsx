@@ -16,8 +16,9 @@ import {
   MANUAL_STAGE_W as W,
   PEOPLE_FACE_CROP,
   ROOM_AREA_COLORS,
+  USAGE_LINE_COLOR,
   USAGE_MODEL_COLORS,
-  USAGE_TOKEN_COLORS,
+  USAGE_PREV_COLOR,
 } from '../constants.js';
 import { DICT, t as tr } from '../i18n.js';
 import { burnAuraSprite } from '../office/engine/burnAura.js';
@@ -30,6 +31,7 @@ import { Direction, type SpriteData } from '../office/types.js';
 import { ActIcon } from './ActIcon.js';
 import type { IconId } from './actIcons.js';
 import { badgeColors } from './badgeColors.js';
+import { linePath } from './usageCharts.js';
 
 export interface Look {
   palette: number;
@@ -1786,24 +1788,31 @@ const scenes: Record<string, Scene> = {
                 </Txt>
               </Box>
             ))}
-            {days.map((d, i) => {
-              const h = d * 5 * seg(t, 600 + i * 150, 1600 + i * 150);
-              return (
-                <div
-                  key={i}
-                  style={abs(12 + i * 24, 88 - h, {
-                    width: 14,
-                    height: h,
-                    display: 'flex',
-                    flexDirection: 'column',
-                  })}
-                >
-                  <div style={{ flex: 2, background: USAGE_TOKEN_COLORS.input }} />
-                  <div style={{ flex: 1, background: USAGE_TOKEN_COLORS.output }} />
-                  <div style={{ flex: 1, background: USAGE_TOKEN_COLORS.cacheCreate }} />
-                </div>
-              );
-            })}
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              style={abs(8, 40, { width: 168, height: 48 })}
+            >
+              {[
+                { values: [4, 3, 4, 5, 3, 6, 5], color: USAGE_PREV_COLOR, dash: '3 3' },
+                { values: days, color: USAGE_LINE_COLOR, dash: undefined },
+              ].map((l) => (
+                <path
+                  key={l.color}
+                  d={linePath(
+                    l.values.map((v) => v * g),
+                    days.length,
+                    9,
+                    100,
+                  )}
+                  fill="none"
+                  stroke={l.color}
+                  strokeWidth={1.5}
+                  strokeDasharray={l.dash}
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+            </svg>
           </Panel>
         </>
       );
